@@ -132,7 +132,7 @@ training and test. Match-grouped 5-fold cross-validation on the training set:
 """,
     }),
     ("code", """
-cv = pd.read_csv("models/cv_scores.csv")
+cv = pd.read_csv("models/cv_scores.csv", keep_default_na=False)
 cv.groupby("model")[["log_loss", "brier", "auc"]].agg(["mean", "std"])
 """),
     ("md", {
@@ -178,9 +178,9 @@ deviation. Sampler: nutpie (NUTS), 2 chains × 1,000 draws.
 """,
     }),
     ("code", """
-idata = az.from_netcdf("models/bayes_pass.nc")
-diag = json.load(open("models/bayes_diag.json"))
-print(diag)
+idata = az.from_netcdf("models/bayes_pass_full.nc")
+print("eğitim modeli / train-only fit:", json.load(open("models/bayes_diag.json")))
+print("son model / final fit:", json.load(open("models/bayes_full_diag.json")))
 post = idata["posterior"]
 print("sigma_player", float(post["sigma_player"].mean()), " sigma_team", float(post["sigma_team"].mean()))
 coef = coef_table(idata, NUMERIC + BINARY)
@@ -188,7 +188,7 @@ save(plots.coef_forest(coef, LANG), "02_coefficients.png");
 """),
     ("md", {"tr": "### Test kümesinde karşılaştırma", "en": "### Test-set comparison"}),
     ("code", """
-tm = pd.read_csv("models/test_metrics.csv")
+tm = pd.read_csv("models/test_metrics.csv", keep_default_na=False, na_values=[""])
 display(tm)
 base = pd.read_parquet("models/baseline_test_preds.parquet").merge(
     pd.read_parquet("models/bayes_test_preds.parquet"), on="event_id")
@@ -215,7 +215,7 @@ If the pass fails the opponent gets the ball at that point; the second term is t
     }),
     ("code", """
 vals = pd.read_parquet("models/pass_values.parquet")
-d = df.merge(vals[["event_id", "p_bayes", "ev", "realized"]], on="event_id")
+d = df.merge(vals[["event_id", "p_bayes", "p_hgb", "ev", "realized"]], on="event_id")
 save(plots.ev_map(d, lang=LANG), "04_ev_map.png");
 """),
     ("md", {
@@ -242,9 +242,11 @@ display(passers.head(10)[["player", "team", "n", "mean", "hdi_low", "hdi_high", 
     ("code", """
 tur_matches = [m for m, t in tournament.items() if t == "UEFA Euro 2024"]
 tur = d[(d.team == "Turkey") & d.match_id.isin(tur_matches)]
-print(len(tur), tur.match_id.nunique(), round(tur.success.mean(), 3), round(tur.p_bayes.mean(), 3))
-passers["rank"] = np.arange(1, len(passers) + 1)
-display(passers[passers.team == "Turkey"][["rank", "player", "n", "mean", "hdi_low", "hdi_high", "added_per_100"]])
+print(len(tur), tur.match_id.nunique(), round(tur.success.mean(), 3), round(tur.p_hgb.mean(), 3))
+allp = pd.read_csv("reports/tables/passers_all.csv")
+allp = allp[allp.n >= 100].sort_values("mean", ascending=False).reset_index(drop=True)
+allp["pct"] = 100 * (1 - allp.index / len(allp))
+display(allp[allp.team == "Turkey"][["player", "n", "mean", "hdi_low", "hdi_high", "pct", "added_per_100"]])
 """),
     ("code", """
 def frame_of(row):
@@ -252,8 +254,8 @@ def frame_of(row):
 
 best = tur.loc[tur.ev.idxmax()]
 worst = tur.loc[tur.ev.idxmin()]
-save(plots.freeze_frame_plot(frame_of(best), best, best.p_bayes, LANG), "06_turkey_best.png")
-save(plots.freeze_frame_plot(frame_of(worst), worst, worst.p_bayes, LANG), "07_turkey_worst.png");
+save(plots.freeze_frame_plot(frame_of(best), best, best.p_hgb, LANG), "06_turkey_best.png")
+save(plots.freeze_frame_plot(frame_of(worst), worst, worst.p_hgb, LANG), "07_turkey_worst.png");
 """),
     ("md", {
         "tr": """

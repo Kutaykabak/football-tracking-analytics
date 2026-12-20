@@ -192,6 +192,7 @@ def step_value() -> None:
     table = passer_table(vals, eff, min_passes=200)
     Path("reports/tables").mkdir(parents=True, exist_ok=True)
     table.to_csv("reports/tables/passers.csv", index=False)
+    passer_table(vals, eff, min_passes=1).to_csv("reports/tables/passers_all.csv", index=False)
     print(table.head(15).round(3).to_string())
 
 
