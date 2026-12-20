@@ -22,6 +22,15 @@ def test_expected_value_certain_failure_is_minus_opponent_xt():
     assert ev[0] == pytest.approx(-0.3)
 
 
+def test_failure_also_loses_start_value():
+    g = _grid()
+    g[13, 6] = 0.1   # başlangıç (100, 40) değerli bölge
+    ev = expected_value(np.array([0.0]), np.array([100.]), np.array([40.]), np.array([5.]), np.array([40.]), g)
+    assert ev[0] == pytest.approx(-0.1 - 0.3)
+    r = realized_value(np.array([0]), np.array([100.]), np.array([40.]), np.array([5.]), np.array([40.]), g)
+    assert r[0] == pytest.approx(-0.4)
+
+
 def test_realized_value_success_and_failure():
     r = realized_value(np.array([1, 0]), np.array([3., 50.]), np.array([3., 40.]),
                        np.array([115., 5.]), np.array([40., 40.]), _grid())

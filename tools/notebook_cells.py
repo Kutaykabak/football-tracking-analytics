@@ -165,7 +165,8 @@ $$\\operatorname{logit} P(\\text{başarı}_i) = \\alpha + x_i^\\top\\beta + u_{\
 \\quad u \\sim N(0, \\sigma_{o}^2),\\; v \\sim N(0, \\sigma_{t}^2)$$
 
 Sayısal özellikler eğitim kümesinde standartlaştırıldı; katsayılar "bir standart sapma artış" başına logit
-etkisidir. Örnekleyici nutpie (NUTS), 2 zincir × 1.000 çekiliş.
+etkisidir. Örnekleyici nutpie (NUTS), 4 zincir × 1.000 çekiliş (2.000 ısınma). Test karşılaştırması yalnız eğitim
+maçlarıyla kurulan modelden, katsayılar ve oyuncu sıralaması tüm paslarla kurulan son modelden.
 """,
         "en": """
 ### Hierarchical Bayesian model
@@ -174,7 +175,8 @@ $$\\operatorname{logit} P(\\text{complete}_i) = \\alpha + x_i^\\top\\beta + u_{\
 \\quad u \\sim N(0, \\sigma_{p}^2),\\; v \\sim N(0, \\sigma_{t}^2)$$
 
 Numeric features are standardised on the training set, so coefficients are logit effects per one standard
-deviation. Sampler: nutpie (NUTS), 2 chains × 1,000 draws.
+deviation. Sampler: nutpie (NUTS), 4 chains × 1,000 draws (2,000 warm-up). The test comparison uses the
+train-only fit; coefficients and the player ranking use the final fit on all passes.
 """,
     }),
     ("code", """
@@ -199,18 +201,20 @@ save(plots.calibration_plot(tables, LANG), "03_calibration.png");
         "tr": """
 ### Pasın değeri
 
-$$\\text{beklenen değer} = P(\\text{başarı})\\cdot\\big(xT(\\text{bitiş}) - xT(\\text{başlangıç})\\big)
-- \\big(1 - P(\\text{başarı})\\big)\\cdot xT_{\\text{rakip}}(\\text{bitiş})$$
+$$\\text{beklenen değer} = P(\\text{başarı})\\cdot xT(\\text{bitiş})
+- \\big(1 - P(\\text{başarı})\\big)\\cdot xT_{\\text{rakip}}(\\text{bitiş}) - xT(\\text{başlangıç})$$
 
-Pas başarısız olursa topu rakip o noktada alır; ikinci terim rakibin oradan yaratacağı tehdittir.
+Pastan önce top bizdeyken durumun değeri $xT(\\text{başlangıç})$. Pas tamamlanırsa $xT(\\text{bitiş})$'e geçiyoruz;
+başarısız olursa bu değeri kaybediyoruz ve topu rakip o noktada alıyor ($-xT_{\\text{rakip}}$).
 """,
         "en": """
 ### The value of a pass
 
-$$\\text{expected value} = P(\\text{complete})\\cdot\\big(xT(\\text{end}) - xT(\\text{start})\\big)
-- \\big(1 - P(\\text{complete})\\big)\\cdot xT_{\\text{opp}}(\\text{end})$$
+$$\\text{expected value} = P(\\text{complete})\\cdot xT(\\text{end})
+- \\big(1 - P(\\text{complete})\\big)\\cdot xT_{\\text{opp}}(\\text{end}) - xT(\\text{start})$$
 
-If the pass fails the opponent gets the ball at that point; the second term is the threat they create from there.
+Before the pass, our possession is worth $xT(\\text{start})$. A completed pass moves us to $xT(\\text{end})$; a failed
+one loses that value and hands the opponent the ball at the end point ($-xT_{\\text{opp}}$).
 """,
     }),
     ("code", """
@@ -265,6 +269,10 @@ save(plots.freeze_frame_plot(frame_of(worst), worst, worst.p_hgb, LANG), "07_tur
 - Yalnız **kameranın gördüğü** oyuncular var; görünür alan büyüklüğü modelde bir değişken.
 - Başarısız pasların bitiş noktası çoğunlukla hedeflenen alıcı, ama bir kısmında topun kesildiği yer olabilir;
   bu, modelin keskinliğini biraz abartabilir (yukarıdaki duyarlılık tablosu).
+- Benzer şekilde taça ya da auta çıkan başarısız paslar kenar çizgisinde bitiyor (başarısızların %8'i, başarılıların
+  %0,1'i çizgiye yarım yarda kadar yakın). Etkisi küçük: bu paslar çıkarılınca AUC 0,936'dan 0,931'e iniyor.
+- Model bitiş noktasını gördüğü için başarısız pasların beklenen değeri gerçekleşene biraz yaklaşıyor; `added_per_100`
+  farkları bu yüzden olduğundan biraz küçük görünebilir.
 - Oyuncu etkileri birkaç turnuvadan geliyor; az pas atan oyuncular ortalamaya doğru çekilir.
 """,
         "en": """
@@ -275,6 +283,10 @@ save(plots.freeze_frame_plot(frame_of(worst), worst, worst.p_hgb, LANG), "07_tur
 - Only players **visible to the camera** are present; the visible area is itself a feature.
 - The end point of a failed pass is usually the intended receiver, but for some passes it may be where the ball was
   intercepted; this can overstate the model's sharpness somewhat (see the sensitivity table above).
+- Likewise, failed passes that go out of play end on the touchline or byline (8% of failures vs 0.1% of completions
+  lie within half a yard of a line). The effect is small: excluding them moves AUC from 0.936 to 0.931.
+- Because the model sees the end point, the expected value of a failed pass is pulled towards its realised value, so
+  `added_per_100` differences are somewhat attenuated.
 - Player effects come from a few tournaments; players with few passes are shrunk towards the average.
 """,
     }),
@@ -298,13 +310,13 @@ _after("sens[k] = metrics", ("md", {
     "tr": """
 Gradyan artırma her ölçüde lojistik regresyonu geçiyor (çapraz doğrulama log-kaybı 0,221'e karşı 0,271).
 Duyarlılık tablosu modelin bilgiyi nereden aldığını gösteriyor: yalnızca pasın başladığı yer ve türüyle AUC 0,85,
-pasın uzunluğu ve yönü eklenince 0,90, rakip konumlarıyla 0,94. Bu yüksek değerin bir kısmı, başarısız pasların
+yalnızca pasın geometrisiyle (başlangıç, uzunluk, bitiş) 0,90, tüm özelliklerle 0,94. Bu yüksek değerin bir kısmı, başarısız pasların
 bitiş noktasının bazen topun kesildiği yer olmasından gelebilir (bkz. Sınırlar).
 """,
     "en": """
 Gradient boosting beats logistic regression on every measure (cross-validated log loss 0.221 vs 0.271). The
-sensitivity table shows where the signal comes from: start location and pass type alone give AUC 0.85, adding
-length and direction 0.90, and opponent positions 0.94. Part of this high value may come from the end point of a
+sensitivity table shows where the signal comes from: start location and pass type alone give AUC 0.85, pass
+geometry alone (start, length, end) 0.90, and all features 0.94. Part of this high value may come from the end point of a
 failed pass sometimes being where the ball was intercepted (see Limitations).
 """,
 }))

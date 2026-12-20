@@ -13,3 +13,5 @@ nbformat
 nbconvert
 h5netcdf
 h5py
+nutpie
+ipykernel

@@ -32,7 +32,7 @@ LABELS = {
         "models": {"logistic": "Lojistik", "hgb": "Gradyan artırma", "bayes": "Bayesçi hiyerarşik"},
         "features": {
             "length": "Pas uzunluğu", "length_sq": "Pas uzunluğu²", "x": "Başlangıç x",
-            "end_x": "Bitiş x", "end_y_abs": "Bitişin orta çizgiden uzaklığı",
+            "end_x": "Bitiş x", "end_y_abs": "Bitişin sahanın boyuna ekseninden uzaklığı",
             "nearest_opp_line": "Pas çizgisine en yakın rakip", "opp_in_lane": "Pas yolundaki rakip",
             "n_visible_opp": "Görünür rakip sayısı", "n_visible_team": "Görünür takım arkadaşı",
             "visible_area": "Görünür alan", "under_pressure": "Baskı altında",
@@ -55,7 +55,7 @@ LABELS = {
         "models": {"logistic": "Logistic", "hgb": "Gradient boosting", "bayes": "Bayesian hierarchical"},
         "features": {
             "length": "Pass length", "length_sq": "Pass length²", "x": "Start x", "end_x": "End x",
-            "end_y_abs": "End distance from centre line", "nearest_opp_line": "Nearest opponent to pass line",
+            "end_y_abs": "End distance from the pitch's long axis", "nearest_opp_line": "Nearest opponent to pass line",
             "opp_in_lane": "Opponents in passing lane", "n_visible_opp": "Visible opponents",
             "n_visible_team": "Visible teammates", "visible_area": "Visible area",
             "under_pressure": "Under pressure", "height_low": "Low pass", "height_high": "High pass",

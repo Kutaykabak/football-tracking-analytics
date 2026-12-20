@@ -36,7 +36,7 @@ passes. Player and team effects barely improve prediction (log-loss gain 0.0013,
 0.0002–0.0025), so the Bayesian model is used for **who passes better than expected**, and gradient boosting's
 out-of-fold predictions for **pass value**:
 
-expected value = P(complete) · (xT(end) − xT(start)) − (1 − P(complete)) · xT for the opponent at the end point.
+expected value = P(complete) · xT(end) − (1 − P(complete)) · xT for the opponent at the end point − xT(start).
 
 Players differ about twice as much as teams (σ 0.33 vs 0.15 logit). The top of the ranking is Jorginho, Xhaka,
 Pedri and Rodri, with wide, overlapping 90% intervals. Türkiye at Euro 2024 completed 85.1% of 1,894 passes against an

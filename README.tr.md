@@ -36,7 +36,7 @@ takım etkileri tahmini çok az iyileştiriyor (log-kayıp kazancı 0,0013, %95 
 yüzden Bayesçi model **kim beklenenden daha isabetli pas atıyor** sorusu için, gradyan artırmanın maç dışı tahminleri
 ise **pasın değeri** için kullanılıyor:
 
-beklenen değer = P(başarı) · (xT(bitiş) − xT(başlangıç)) − (1 − P(başarı)) · rakibin bitiş noktasındaki xT'si.
+beklenen değer = P(başarı) · xT(bitiş) − (1 − P(başarı)) · rakibin bitiş noktasındaki xT'si − xT(başlangıç).
 
 Oyuncular arasındaki fark takımlar arasındakinin yaklaşık iki katı (σ 0,33'e karşı 0,15 logit). Sıralamanın başında
 Jorginho, Xhaka, Pedri ve Rodri var; %90 aralıkları geniş ve iç içe. Türkiye Euro 2024'te 1.894 pasın %85,1'ini

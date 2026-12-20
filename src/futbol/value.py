@@ -12,15 +12,16 @@ def _opp_xt(end_x, end_y, grid) -> np.ndarray:
 
 
 def expected_value(p, x, y, end_x, end_y, grid) -> np.ndarray:
+    """Pas öncesi durumun değeri xT(başlangıç); başarıda xT(bitiş), başarısızlıkta -xT_rakip(bitiş)."""
     p = np.asarray(p, float)
-    gain = xt_value(grid, end_x, end_y) - xt_value(grid, x, y)
-    return p * gain - (1 - p) * _opp_xt(end_x, end_y, grid)
+    start = xt_value(grid, x, y)
+    return p * xt_value(grid, end_x, end_y) - (1 - p) * _opp_xt(end_x, end_y, grid) - start
 
 
 def realized_value(success, x, y, end_x, end_y, grid) -> np.ndarray:
     ok = np.asarray(success) == 1
-    gain = xt_value(grid, end_x, end_y) - xt_value(grid, x, y)
-    return np.where(ok, gain, -_opp_xt(end_x, end_y, grid))
+    start = xt_value(grid, x, y)
+    return np.where(ok, xt_value(grid, end_x, end_y), -_opp_xt(end_x, end_y, grid)) - start
 
 
 def passer_table(values: pd.DataFrame, effects: pd.DataFrame | None = None, min_passes: int = 200) -> pd.DataFrame:
