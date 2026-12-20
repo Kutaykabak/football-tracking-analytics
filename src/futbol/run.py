@@ -276,7 +276,7 @@ def step_hazard() -> None:
     print(f"egitim {len(tr)} kayip / {g.iloc[tr].match_id.nunique()} mac, test {len(te)} / {g.iloc[te].match_id.nunique()}")
 
 
-def step_hazard_full() -> None:
+def step_hazard_full(sensitivity: bool = False) -> None:
     import json
     import time
     from pathlib import Path
@@ -284,19 +284,23 @@ def step_hazard_full() -> None:
     import numpy as np
     import pandas as pd
 
-    from src.futbol.survival import hazard_diagnostics, person_period, regain_within, team_table
+    from src.futbol.survival import (hazard_diagnostics, loser_restart_as_regain, person_period, regain_within,
+                                     team_table)
 
     allf = pd.read_parquet("data/processed/losses.parquet")
+    if sensitivity:
+        allf = loser_restart_as_regain(allf)
+    sfx = "_sens" if sensitivity else ""
     f = allf[allf.has_frame].reset_index(drop=True)
     rows = np.arange(len(f))
     g = _hazard_inputs(f, rows)
     pp = person_period(g)
     t0 = time.time()
     idata = _fit_on(pp)
-    idata.to_netcdf("models/hazard_full.nc")
+    idata.to_netcdf(f"models/hazard_full{sfx}.nc")
     diag = hazard_diagnostics(idata)
     diag.update({"losses": int(len(f)), "rows": int(len(pp)), "minutes": (time.time() - t0) / 60})
-    json.dump(diag, open("models/hazard_full_diag.json", "w"), indent=1)
+    json.dump(diag, open(f"models/hazard_full{sfx}_diag.json", "w"), indent=1)
     print(diag, flush=True)
 
     press = team_table(idata, pd.Index(pd.unique(f["team"])), "press")
@@ -307,12 +311,13 @@ def step_hazard_full() -> None:
     t = press.merge(esc, on="team", suffixes=("_press", "_escape")).merge(raw, on="team")
     t = t.sort_values("mean_press", ascending=False).reset_index(drop=True)
     Path("reports/tables").mkdir(parents=True, exist_ok=True)
-    t.to_csv("reports/tables/press_teams.csv", index=False)
+    t.to_csv(f"reports/tables/press_teams{sfx}.csv", index=False)
     print(t.head(10).round(3).to_string())
 
 
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
-         "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full}
+         "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full,
+         "hazard_sens": lambda: step_hazard_full(sensitivity=True)}
 
 
 def main(argv: list[str]) -> None:

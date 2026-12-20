@@ -19,7 +19,7 @@ _INTERCEPT_OK = {"Won", "Success In Play"}
 _KEEPER_OK = {("Collected", "Success"), ("Keeper Sweeper", "Claim")}
 
 COLUMNS = ["match_id", "team", "opponent", "period", "minute", "t0", "x", "y", "score_diff", "T", "event",
-           "censor", "own_near", "opp_near", "has_frame", "counterpress"]
+           "censor", "restart_by", "own_near", "opp_near", "has_frame", "counterpress"]
 
 
 def event_seconds(e: dict) -> float:
@@ -82,21 +82,22 @@ def _near_counts(frame: dict, ball) -> tuple[int, int]:
     return own, opp
 
 
-def _outcome(ctrl: list[tuple[dict, str]], i: int, loser: str, winner: str, t0: float) -> tuple[float, int, str]:
-    """ctrl[i] kaybın olduğu kontrol olayı. (T, olay, sansür nedeni)."""
+def _outcome(ctrl: list[tuple[dict, str]], i: int, loser: str, winner: str,
+             t0: float) -> tuple[float, int, str, str | None]:
+    """ctrl[i] kaybın olduğu kontrol olayı. (T, olay, sansür nedeni, duran topu kullanan taraf)."""
     period = ctrl[i][0]["period"]
     last = ctrl[i][0]
     for e, tm in ctrl[i:]:
         if e["period"] != period:
             break
         if tm == winner and e["type"]["name"] == "Shot":
-            return event_seconds(e) - t0, 0, "shot"
+            return event_seconds(e) - t0, 0, "shot", None
         if e is not ctrl[i][0] and _is_restart(e):
-            return event_seconds(last) - t0, 0, "stoppage"
+            return event_seconds(last) - t0, 0, "stoppage", ("loser" if tm == loser else "winner")
         if tm == loser:
-            return event_seconds(e) - t0, 1, "regain"
+            return event_seconds(e) - t0, 1, "regain", None
         last = e
-    return event_seconds(last) - t0, 0, "period_end"
+    return event_seconds(last) - t0, 0, "period_end", None
 
 
 def find_losses(events: list[dict], frames: list[dict] | None, match_id: int) -> pd.DataFrame:
@@ -114,9 +115,9 @@ def find_losses(events: list[dict], frames: list[dict] | None, match_id: int) ->
         if _is_restart(first) or prev["type"]["name"] == "Shot":
             continue
         period, t0 = first["period"], event_seconds(first)
-        T, event, censor = _outcome(ctrl, i, loser, winner, t0)
+        T, event, censor, restart_by = _outcome(ctrl, i, loser, winner, t0)
         if T > HORIZON:
-            T, event, censor = HORIZON, 0, "horizon"
+            T, event, censor, restart_by = HORIZON, 0, "horizon", None
 
         loc = first.get("location") or [np.nan, np.nan]
         frame = frame_by.get(first["id"])
@@ -126,7 +127,8 @@ def find_losses(events: list[dict], frames: list[dict] | None, match_id: int) ->
         rows.append({
             "match_id": match_id, "team": loser, "opponent": winner, "period": period, "minute": first["minute"],
             "t0": t0, "x": 120.0 - loc[0], "y": 80.0 - loc[1], "score_diff": _score_diff(goals, loser, period, t0),
-            "T": max(T, 0.0), "event": event, "censor": censor, "own_near": own_near, "opp_near": opp_near,
+            "T": max(T, 0.0), "event": event, "censor": censor, "restart_by": restart_by,
+            "own_near": own_near, "opp_near": opp_near,
             "has_frame": frame is not None, "counterpress": cp,
         })
     return pd.DataFrame(rows, columns=COLUMNS)

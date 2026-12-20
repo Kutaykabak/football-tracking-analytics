@@ -32,6 +32,21 @@ def test_person_period_rows_and_labels():
     assert (pp.team.groupby(pp.loss_id).first().tolist()) == ["A", "B", "C"]
 
 
+def test_censored_rows_only_cover_full_seconds_survived():
+    pp = person_period(pd.DataFrame({"T": [0.4, 2.5, 0.0], "event": [0, 0, 1]}))
+    assert pp.groupby("loss_id").size().to_dict() == {1: 2, 2: 1}   # T=0,4 sansürlü -> satır yok
+    assert pp.y.sum() == 1
+
+
+def test_loser_restart_as_regain():
+    from src.futbol.survival import loser_restart_as_regain
+    df = pd.DataFrame({"T": [3.0, 4.0, 5.0], "event": [0, 0, 1], "censor": ["stoppage", "stoppage", "regain"],
+                       "restart_by": ["loser", "winner", None]})
+    out = loser_restart_as_regain(df)
+    assert out.event.tolist() == [1, 0, 1] and out.censor.tolist()[0] == "regain_restart"
+    assert df.event.tolist() == [0, 0, 1]   # girdi değişmiyor
+
+
 def test_person_period_horizon_censored_has_twenty_bins():
     pp = person_period(pd.DataFrame({"T": [20.0], "event": [0]}))
     assert len(pp) == 20 and pp.y.sum() == 0 and pp.bin.max() == 19

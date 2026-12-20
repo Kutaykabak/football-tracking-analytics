@@ -76,11 +76,22 @@ EVENTS_OPP_SHOT = [
     _ev("b2", 1, 13, "B", "Shot", shot={"outcome": {"name": "Blocked"}}),
     _ev("a2", 1, 14, "A", "Ball Recovery"),
 ]
-EVENTS_OWN_GOAL = [
+EVENTS_OWN_GOAL = [   # B kendi kalesine atıyor -> A 1-0 önde, santrayı B yapıyor
     _ev("o1", 1, 5, "B", "Own Goal Against"),
     _ev("o2", 1, 5, "A", "Own Goal For"),
-    _pass("a1", 1, 60, "A", ptype="Kick Off"),
+    _pass("b0", 1, 60, "B", ptype="Kick Off"),
+    _ev("a1", 1, 62, "A", "Ball Recovery"),
+    _pass("a2", 1, 63, "A"),
     _ev("b1", 1, 65, "B", "Ball Recovery"),
+]
+EVENTS_KICKOFF_START = [
+    _pass("a1", 1, 5, "A"),
+    _pass("b1", 1, 30, "B", ptype="Kick Off"),
+]
+EVENTS_FOUL_TO_WINNER = [
+    _pass("a1", 1, 5, "A"),
+    _ev("b1", 1, 10, "B", "Ball Recovery"),
+    _pass("b2", 1, 15, "B", ptype="Free Kick"),
 ]
 EVENTS_COUNTERPRESS = EVENTS_REGAIN[:3] + [
     _ev("p1", 1, 11.5, "A", "Pressure", counterpress=True),
@@ -163,7 +174,21 @@ def test_opponent_shot_censors_even_if_ball_recovered():
 
 
 def test_score_diff_with_own_goal():
-    assert _row(find_losses(EVENTS_OWN_GOAL, None, 1), "A").score_diff == 1
+    df = find_losses(EVENTS_OWN_GOAL, None, 1)
+    assert _row(df, "A").score_diff == 1 and _row(df, "B").score_diff == -1
+
+
+def test_kick_off_is_not_a_loss_start():
+    assert find_losses(EVENTS_KICKOFF_START, None, 1).empty
+
+
+def test_stoppage_records_who_restarts():
+    a = _row(find_losses(EVENTS_STOPPAGE, None, 1), "A")
+    assert a.censor == "stoppage" and a.restart_by == "loser"
+    b = _row(find_losses(EVENTS_FOUL_TO_WINNER, None, 1), "A")
+    assert b.censor == "stoppage" and b.restart_by == "winner" and b["T"] == pytest.approx(0.0)
+    r = _row(find_losses(EVENTS_REGAIN, None, 1), "A")
+    assert r.restart_by is None
 
 
 def test_counterpress_flag_within_five_seconds():

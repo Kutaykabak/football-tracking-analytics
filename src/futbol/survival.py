@@ -22,10 +22,24 @@ def regain_within(df: pd.DataFrame, k: float = 5.0) -> float:
     return float(((df["event"] == 1) & (df["T"] <= k)).mean())
 
 
+def loser_restart_as_regain(df: pd.DataFrame) -> pd.DataFrame:
+    """Duyarlılık: duran top kaybeden takıma verildiyse geri kazanma say (süre aynı)."""
+    out = df.copy()
+    m = (out["censor"] == "stoppage") & (out["restart_by"] == "loser")
+    out.loc[m, "event"] = 1
+    out.loc[m, "censor"] = "regain_restart"
+    return out
+
+
 def person_period(df: pd.DataFrame, horizon: float = HORIZON) -> pd.DataFrame:
-    """Her kayıp için 1 sn'lik dilimler; y = 1 yalnız olaylı kaybın son diliminde."""
-    T = np.clip(df["T"].to_numpy(float), 0.1, horizon)
-    n = np.ceil(T).astype(int)
+    """Her kayıp için 1 sn'lik dilimler; y = 1 yalnız olaylı kaybın son diliminde.
+
+    Olaylı kayıp ceil(T) dilim (en az 1), sansürlü kayıp yalnız tamamen atlattığı floor(T) dilim alır;
+    1 sn'den kısa sürede sansürlenen kayıp tabloya girmez.
+    """
+    T = np.clip(df["T"].to_numpy(float), 0.0, horizon)
+    ev = df["event"].to_numpy() == 1
+    n = np.where(ev, np.maximum(np.ceil(T), 1), np.floor(T)).astype(int)
     loss_id = np.repeat(np.arange(len(df)), n)
     out = df.reset_index(drop=True).iloc[loss_id].reset_index(drop=True)
     out["loss_id"] = loss_id
