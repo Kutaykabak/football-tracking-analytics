@@ -47,3 +47,11 @@ def test_coef_table(synthetic_fit):
     m = float(synthetic_fit.posterior["beta"].mean())
     assert t.loc[0, "mean"] == pytest.approx(m)
     assert t.loc[0, "hdi_low"] < m < t.loc[0, "hdi_high"]
+
+
+@pytest.mark.slow
+def test_idata_roundtrips_to_netcdf(synthetic_fit, tmp_path):
+    import arviz as az
+    synthetic_fit.to_netcdf(tmp_path / "m.nc")
+    back = az.from_netcdf(tmp_path / "m.nc")
+    assert float(back["posterior"]["alpha"].mean()) == pytest.approx(float(synthetic_fit["posterior"]["alpha"].mean()))

@@ -107,19 +107,19 @@ def step_bayes() -> None:
     sub = rng.choice(tr, size=min(10_000, len(tr)), replace=False)
     t0 = time.time()
     fit_hierarchical(Z[sub], y[sub], pl[sub], tm[sub], draws=200, tune=200)
-    est_h = (time.time() - t0) * (len(tr) / len(sub)) * (2000 / 400) / 3600
+    est_h = (time.time() - t0) * (len(tr) / len(sub)) * (3000 / 400) / 3600
     fit_rows = tr
     if est_h > 3:
         fit_rows = np.sort(rng.choice(tr, size=50_000, replace=False))
     print(f"tahmini süre {est_h:.2f} saat; fit {len(fit_rows)} pasla", flush=True)
 
     t0 = time.time()
-    idata = fit_hierarchical(Z[fit_rows], y[fit_rows], pl[fit_rows], tm[fit_rows])
+    idata = fit_hierarchical(Z[fit_rows], y[fit_rows], pl[fit_rows], tm[fit_rows], tune=2000)
+    idata.to_netcdf("models/bayes_pass.nc")  # tanıdan önce kaydet
     diag = diagnostics(idata)
     diag.update({"fit_rows": int(len(fit_rows)), "train_rows": int(len(tr)), "est_hours": est_h,
-                 "minutes": (time.time() - t0) / 60})
+                 "tune": 2000, "minutes": (time.time() - t0) / 60})
     print(diag, flush=True)
-    idata.to_netcdf("models/bayes_pass.nc")
     json.dump(diag, open("models/bayes_diag.json", "w"), indent=1)
 
     p = predict_proba(idata, Z[te], pl[te], tm[te])
