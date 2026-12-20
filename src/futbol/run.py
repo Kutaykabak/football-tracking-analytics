@@ -54,7 +54,27 @@ def step_xt() -> None:
     print(np.round(grid.T[::-1], 3))
 
 
-STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt}
+def step_baselines() -> None:
+    import pandas as pd
+
+    from src.futbol.evaluate import _predict_all, cv_scores, metrics, split_by_match
+
+    df = pd.read_parquet("data/processed/passes.parquet")
+    tr, te = split_by_match(df)
+    train, test = df.iloc[tr], df.iloc[te]
+    cv = cv_scores(train, n_splits=5)
+    cv.to_csv("models/cv_scores.csv", index=False)
+    print(cv.groupby("model")[["log_loss", "brier", "auc"]].agg(["mean", "std"]).round(4))
+    preds = _predict_all(train, test)
+    out = pd.DataFrame({"event_id": test["event_id"].to_numpy(), "match_id": test["match_id"].to_numpy(),
+                        "y": test["success"].to_numpy(), **{f"p_{k}": v for k, v in preds.items()}})
+    out.to_parquet("models/baseline_test_preds.parquet", index=False)
+    for k, v in preds.items():
+        print("test", k, {a: round(b, 4) for a, b in metrics(out.y, v).items()})
+    print(f"eğitim {len(train)} pas / {train.match_id.nunique()} maç, test {len(test)} / {test.match_id.nunique()}")
+
+
+STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines}
 
 
 def main(argv: list[str]) -> None:
