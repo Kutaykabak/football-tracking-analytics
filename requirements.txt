@@ -1,0 +1,13 @@
+pandas
+numpy
+scipy
+scikit-learn
+pymc
+arviz
+matplotlib
+mplsoccer
+requests
+pyarrow
+pytest
+nbformat
+nbconvert

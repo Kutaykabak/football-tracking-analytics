@@ -1,0 +1,8 @@
+[
+ {"competition_id": 9, "season_id": 281, "competition_name": "1. Bundesliga", "competition_gender": "male", "season_name": "2023/2024", "match_available_360": "2024-01-01T00:00:00"},
+ {"competition_id": 55, "season_id": 282, "competition_name": "UEFA Euro", "competition_gender": "male", "season_name": "2024", "match_available_360": "2024-07-15T00:00:00"},
+ {"competition_id": 43, "season_id": 106, "competition_name": "FIFA World Cup", "competition_gender": "male", "season_name": "2022", "match_available_360": "2023-01-01T00:00:00"},
+ {"competition_id": 43, "season_id": 3, "competition_name": "FIFA World Cup", "competition_gender": "male", "season_name": "2018", "match_available_360": null},
+ {"competition_id": 53, "season_id": 106, "competition_name": "UEFA Women's Euro", "competition_gender": "female", "season_name": "2022", "match_available_360": "2022-08-01T00:00:00"},
+ {"competition_id": 55, "season_id": 43, "competition_name": "UEFA Euro", "competition_gender": "male", "season_name": "2020", "match_available_360": "2021-09-01T00:00:00"}
+]
