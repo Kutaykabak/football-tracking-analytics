@@ -74,7 +74,72 @@ def step_baselines() -> None:
     print(f"eğitim {len(train)} pas / {train.match_id.nunique()} maç, test {len(test)} / {test.match_id.nunique()}")
 
 
-STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines}
+def _bayes_inputs(df, tr):
+    from src.futbol.bayes_pass import index_groups
+    from src.futbol.features import Standardizer, design_matrix
+
+    train = df.iloc[tr]
+    X = design_matrix(df)
+    std = Standardizer().fit(X.iloc[tr])
+    Z = std.transform(X).to_numpy()
+    pl = index_groups(train["player_id"], df["player_id"])
+    tm = index_groups(train["team"], df["team"])
+    return Z, pl, tm
+
+
+def step_bayes() -> None:
+    import json
+    import time
+
+    import numpy as np
+    import pandas as pd
+
+    from src.futbol.bayes_pass import diagnostics, fit_hierarchical, predict_proba
+    from src.futbol.evaluate import metrics, paired_bootstrap, split_by_match
+
+    df = pd.read_parquet("data/processed/passes.parquet")
+    tr, te = split_by_match(df)
+    Z, pl, tm = _bayes_inputs(df, tr)
+    y = df["success"].to_numpy()
+
+    # Hız kapısı: 10 bin pasla 200+200 iterasyon, tam veriye doğrusal ölçek.
+    rng = np.random.default_rng(2026)
+    sub = rng.choice(tr, size=min(10_000, len(tr)), replace=False)
+    t0 = time.time()
+    fit_hierarchical(Z[sub], y[sub], pl[sub], tm[sub], draws=200, tune=200)
+    est_h = (time.time() - t0) * (len(tr) / len(sub)) * (2000 / 400) / 3600
+    fit_rows = tr
+    if est_h > 3:
+        fit_rows = np.sort(rng.choice(tr, size=50_000, replace=False))
+    print(f"tahmini süre {est_h:.2f} saat; fit {len(fit_rows)} pasla", flush=True)
+
+    t0 = time.time()
+    idata = fit_hierarchical(Z[fit_rows], y[fit_rows], pl[fit_rows], tm[fit_rows])
+    diag = diagnostics(idata)
+    diag.update({"fit_rows": int(len(fit_rows)), "train_rows": int(len(tr)), "est_hours": est_h,
+                 "minutes": (time.time() - t0) / 60})
+    print(diag, flush=True)
+    idata.to_netcdf("models/bayes_pass.nc")
+    json.dump(diag, open("models/bayes_diag.json", "w"), indent=1)
+
+    p = predict_proba(idata, Z[te], pl[te], tm[te])
+    pd.DataFrame({"event_id": df["event_id"].to_numpy()[te], "p_bayes": p}).to_parquet(
+        "models/bayes_test_preds.parquet", index=False)
+
+    base = pd.read_parquet("models/baseline_test_preds.parquet")
+    assert (base["event_id"].to_numpy() == df["event_id"].to_numpy()[te]).all()
+    base["p_bayes"] = p
+    rows = [{"model": m, **metrics(base.y, base[f"p_{m}"])} for m in ["null", "logistic", "hgb", "bayes"]]
+    for a, b in [("bayes", "logistic"), ("hgb", "logistic"), ("bayes", "hgb")]:
+        r = paired_bootstrap(base.y, base[f"p_{a}"], base[f"p_{b}"], base.match_id)
+        rows.append({"model": f"{a}-{b}", "log_loss": r["diff"], "lo": r["lo"], "hi": r["hi"]})
+    out = pd.DataFrame(rows)
+    out.to_csv("models/test_metrics.csv", index=False)
+    print(out.round(4).to_string())
+
+
+STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
+         "bayes": step_bayes}
 
 
 def main(argv: list[str]) -> None:
