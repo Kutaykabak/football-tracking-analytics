@@ -213,8 +213,106 @@ def step_losses() -> None:
     print(df["T"].describe().round(2).to_string())
 
 
+def _hazard_inputs(f, train_rows):
+    """Standartlaştırılmış değişkenler ve takım indeksleri kayıp tablosuna eklenir (eğitim satırlarına göre)."""
+    from src.futbol.bayes_pass import index_groups
+    from src.futbol.survival import HAZARD_FEATURES, hazard_design
+
+    X = hazard_design(f)
+    tr = X.iloc[train_rows]
+    Z = (X - tr.mean()) / tr.std(ddof=0).replace(0, 1.0)
+    g = f.copy()
+    for c in HAZARD_FEATURES:
+        g["z_" + c] = Z[c].to_numpy()
+    g["press_idx"] = index_groups(f.iloc[train_rows]["team"], f["team"])
+    g["escape_idx"] = index_groups(f.iloc[train_rows]["opponent"], f["opponent"])
+    return g
+
+
+def _fit_on(pp):
+    from src.futbol.survival import HAZARD_FEATURES, fit_hazard
+
+    Zc = ["z_" + c for c in HAZARD_FEATURES]
+    return fit_hazard(pp[Zc].to_numpy(), pp["bin"].to_numpy(), pp["press_idx"].to_numpy(),
+                      pp["escape_idx"].to_numpy(), pp["y"].to_numpy())
+
+
+def step_hazard() -> None:
+    import json
+    import time
+
+    import pandas as pd
+
+    from src.futbol.evaluate import metrics, paired_bootstrap, split_by_match
+    from src.futbol.survival import HAZARD_FEATURES, hazard_diagnostics, person_period, predict_hazard
+
+    f = pd.read_parquet("data/processed/losses.parquet")
+    f = f[f.has_frame].reset_index(drop=True)
+    tr, te = split_by_match(f)
+    g = _hazard_inputs(f, tr)
+    pp_tr, pp_te = person_period(g.iloc[tr]), person_period(g.iloc[te])
+    t0 = time.time()
+    idata = _fit_on(pp_tr)
+    idata.to_netcdf("models/hazard.nc")
+    diag = hazard_diagnostics(idata)
+    diag.update({"losses": int(len(tr)), "rows": int(len(pp_tr)), "minutes": (time.time() - t0) / 60})
+    json.dump(diag, open("models/hazard_diag.json", "w"), indent=1)
+    print(diag, flush=True)
+
+    Zc = ["z_" + c for c in HAZARD_FEATURES]
+    h = predict_hazard(idata, pp_te[Zc].to_numpy(), pp_te["bin"].to_numpy(), pp_te["press_idx"].to_numpy(),
+                       pp_te["escape_idx"].to_numpy())
+    base = pp_tr.groupby("bin")["y"].mean()
+    h0 = base.reindex(pp_te["bin"]).to_numpy()
+    y = pp_te["y"].to_numpy()
+    r = paired_bootstrap(y, h, h0, pp_te["match_id"].to_numpy())
+    out = pd.DataFrame([
+        {"model": "full", **metrics(y, h)},
+        {"model": "baseline_bins", **metrics(y, h0)},
+        {"model": "full-baseline", "log_loss": r["diff"], "lo": r["lo"], "hi": r["hi"]},
+    ])
+    out.to_csv("models/hazard_test.csv", index=False)
+    print(out.round(5).to_string())
+    print(f"egitim {len(tr)} kayip / {g.iloc[tr].match_id.nunique()} mac, test {len(te)} / {g.iloc[te].match_id.nunique()}")
+
+
+def step_hazard_full() -> None:
+    import json
+    import time
+    from pathlib import Path
+
+    import numpy as np
+    import pandas as pd
+
+    from src.futbol.survival import hazard_diagnostics, person_period, regain_within, team_table
+
+    allf = pd.read_parquet("data/processed/losses.parquet")
+    f = allf[allf.has_frame].reset_index(drop=True)
+    rows = np.arange(len(f))
+    g = _hazard_inputs(f, rows)
+    pp = person_period(g)
+    t0 = time.time()
+    idata = _fit_on(pp)
+    idata.to_netcdf("models/hazard_full.nc")
+    diag = hazard_diagnostics(idata)
+    diag.update({"losses": int(len(f)), "rows": int(len(pp)), "minutes": (time.time() - t0) / 60})
+    json.dump(diag, open("models/hazard_full_diag.json", "w"), indent=1)
+    print(diag, flush=True)
+
+    press = team_table(idata, pd.Index(pd.unique(f["team"])), "press")
+    esc = team_table(idata, pd.Index(pd.unique(f["opponent"])), "escape")
+    raw = allf.groupby("team").apply(lambda d: pd.Series({
+        "n_losses": len(d), "regain5": regain_within(d, 5.0), "counterpress_share": d["counterpress"].mean()}),
+        include_groups=False).reset_index()
+    t = press.merge(esc, on="team", suffixes=("_press", "_escape")).merge(raw, on="team")
+    t = t.sort_values("mean_press", ascending=False).reset_index(drop=True)
+    Path("reports/tables").mkdir(parents=True, exist_ok=True)
+    t.to_csv("reports/tables/press_teams.csv", index=False)
+    print(t.head(10).round(3).to_string())
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
-         "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses}
+         "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full}
 
 
 def main(argv: list[str]) -> None:
