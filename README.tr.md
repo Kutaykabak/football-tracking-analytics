@@ -1,0 +1,69 @@
+# Futbol: alan, pas ve pres
+
+*[English](README.md)*
+
+Futbolun nerede oynandığına dair bir istatistik projesi: **bir pas ne kadar riskli ve ne kadar değerli**, **takımlar
+topu ne kadar çabuk geri kazanıyor**, **sahanın hangi kısmını kim kontrol ediyor** ve **yayın görüntüsünden
+çıkarılan oyuncu konumlarına ne kadar güvenilebilir**.
+
+| Bölüm | Soru | Durum |
+|---|---|---|
+| 1 | Pas riski ve değeri (StatsBomb 360) | tamam |
+| 2 | Top kaybı sonrası pres (sağkalım analizi) | sıradaki |
+| 3 | Alan kontrolü ve oyuncu hızı bilinmeyince ne kaybediliyor | planlandı |
+| 4 | Yayın görüntüsünden konum ve hatanın modele yayılması | planlandı |
+
+## Bölüm 1: pas riski ve değeri
+
+**Veri.** StatsBomb açık verisi, 360 çerçeveli üç erkek turnuvası: Euro 2020, Dünya Kupası 2022 ve Euro 2024
+(166 maç, çerçevesi olan 141.559 açık oyun pası). 360 çerçevesi, pas anında yayın görüntüsünde görünen oyuncuların
+konumunu verir.
+
+**Model.** Başarı olasılığı, pasın kendisinden (uzunluk, yön, yükseklik, vücut bölümü, baskı) ve çerçeveden (pas
+çizgisine en yakın rakip, pas yolundaki rakip, görünen oyuncular ve alan) tahmin ediliyor. Karşılaştırılan modeller:
+lojistik regresyon, gradyan artırma ve oyuncu ile takım rastgele etkili hiyerarşik Bayesçi lojistik model (PyMC +
+nutpie, 4 zincir). Maçların %20'si test için ayrıldı; hiçbir maç hem eğitimde hem testte yer almıyor.
+
+| Model (test, 33 maç) | Log-kayıp | Brier | AUC |
+|---|---|---|---|
+| Sabit oran | 0,426 | 0,129 | 0,500 |
+| Lojistik regresyon | 0,267 | 0,084 | 0,903 |
+| Bayesçi hiyerarşik | 0,266 | 0,084 | 0,904 |
+| Gradyan artırma | **0,216** | **0,066** | **0,938** |
+
+Gradyan artırma açıkça en iyisi ve iyi kalibre; doğrusal modeller düşük olasılıklı paslarda fazla kötümser. Oyuncu ve
+takım etkileri tahmini çok az iyileştiriyor (log-kayıp kazancı 0,0013, %95 bootstrap aralığı 0,0002–0,0025). Bu
+yüzden Bayesçi model **kim beklenenden daha isabetli pas atıyor** sorusu için, gradyan artırmanın maç dışı tahminleri
+ise **pasın değeri** için kullanılıyor:
+
+beklenen değer = P(başarı) · (xT(bitiş) − xT(başlangıç)) − (1 − P(başarı)) · rakibin bitiş noktasındaki xT'si.
+
+Oyuncular arasındaki fark takımlar arasındakinin yaklaşık iki katı (σ 0,33'e karşı 0,15 logit). Sıralamanın başında
+Jorginho, Xhaka, Pedri ve Rodri var; %90 aralıkları geniş ve iç içe. Türkiye Euro 2024'te 1.894 pasın %85,1'ini
+tamamladı, beklenen %85,2'ydi.
+
+![Kalibrasyon](reports/figures/tr/03_calibration.png)
+![Pasör etkileri](reports/figures/tr/05_passers.png)
+
+**Sınırlar.** 360 çerçevesinde oyuncu hızı yok ve yalnızca kameranın gördüğü oyuncular var. Başarısız pasın bitiş
+noktası çoğunlukla hedeflenen alıcı, ama bazen topun kesildiği yer; bu, modeli olduğundan iyi gösterebilir.
+
+## Çalıştırma
+
+```
+py -m pip install --user -r requirements.txt
+py -m src.futbol.run download      # ~1 GB StatsBomb JSON, data/raw/ altına
+py -m src.futbol.run passes
+py -m src.futbol.run xt
+py -m src.futbol.run baselines
+py -m src.futbol.run bayes         # test karşılaştırması için yalnız eğitim kümesiyle (~30 dk)
+py -m src.futbol.run bayes_full    # sıralama için tüm paslarla son model (~30 dk)
+py -m src.futbol.run value
+py tools/make_notebooks.py         # notebooks/futbol_analizi.ipynb (TR), football_analysis.ipynb (EN)
+py -m pytest -q
+```
+
+## Veri ve lisans
+
+Olay ve 360 verisi: [StatsBomb Open Data](https://github.com/statsbomb/open-data), kendi koşullarıyla kullanıldı; ham
+veri burada yeniden dağıtılmıyor. Kod: [AGPL-3.0](LICENSE).

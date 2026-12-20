@@ -279,3 +279,118 @@ save(plots.freeze_frame_plot(frame_of(worst), worst, worst.p_hgb, LANG), "07_tur
 """,
     }),
 ]
+
+
+
+def _after(marker: str, cell) -> None:
+    for i, (kind, body) in enumerate(CELLS):
+        if kind == "code" and marker in body:
+            CELLS.insert(i + 1, cell)
+            return
+    raise KeyError(marker)
+
+
+_after('for col in ["height", "body_part", "under_pressure"]', ("md", {
+    "tr": "Yerden paslar %94 oranında isabet ederken yüksek toplarda bu oran %48'e iniyor. Baskı altındaki paslar %74, baskısızlar %86 isabetli.",
+    "en": "Ground passes are completed 94% of the time, high balls 48%. Passes under pressure: 74%, without pressure: 86%.",
+}))
+_after("sens[k] = metrics", ("md", {
+    "tr": """
+Gradyan artırma her ölçüde lojistik regresyonu geçiyor (çapraz doğrulama log-kaybı 0,221'e karşı 0,271).
+Duyarlılık tablosu modelin bilgiyi nereden aldığını gösteriyor: yalnızca pasın başladığı yer ve türüyle AUC 0,85,
+pasın uzunluğu ve yönü eklenince 0,90, rakip konumlarıyla 0,94. Bu yüksek değerin bir kısmı, başarısız pasların
+bitiş noktasının bazen topun kesildiği yer olmasından gelebilir (bkz. Sınırlar).
+""",
+    "en": """
+Gradient boosting beats logistic regression on every measure (cross-validated log loss 0.221 vs 0.271). The
+sensitivity table shows where the signal comes from: start location and pass type alone give AUC 0.85, adding
+length and direction 0.90, and opponent positions 0.94. Part of this high value may come from the end point of a
+failed pass sometimes being where the ball was intercepted (see Limitations).
+""",
+}))
+_after('save(plots.calibration_plot(tables, LANG)', ("md", {
+    "tr": """
+Test kümesinde (33 maç, 28.157 pas) log-kayıp: gradyan artırma 0,216, Bayesçi model 0,266, lojistik 0,267, sabit
+oran 0,426. Maç bazında bootstrap'a göre Bayesçi modelin lojistiğe üstünlüğü çok küçük (−0,0013 [−0,0025; −0,0002]):
+oyuncu ve takım etkileri tahmine az şey katıyor, asıl bilgi pasın kendisinde ve rakiplerin konumunda.
+
+Kalibrasyon grafiğinde iki doğrusal model, düşük olasılıklı paslarda fazla kötümser: %5 dedikleri paslar aslında
+yaklaşık %20 oranında isabet ediyor. Gradyan artırma ise köşegenin üstünde. Bu yüzden pasın değerini gradyan artırmanın
+**maç dışı** tahminleriyle (her pas, kendi maçını görmemiş bir modelden) hesaplıyorum; oyuncu etkileri için Bayesçi
+modeli kullanıyorum.
+""",
+    "en": """
+On the test set (33 matches, 28,157 passes) log loss is 0.216 for gradient boosting, 0.266 for the Bayesian model,
+0.267 for logistic regression and 0.426 for a constant rate. A match-level bootstrap puts the Bayesian model's edge
+over logistic regression at only −0.0013 [−0.0025, −0.0002]: player and team effects add little to prediction; the
+information is in the pass itself and the opponents' positions.
+
+The calibration plot shows both linear models are too pessimistic about low-probability passes: passes they give 5%
+are completed about 20% of the time. Gradient boosting sits on the diagonal. So I compute pass value with
+gradient boosting's **out-of-fold** predictions (each pass scored by a model that never saw its match) and keep the
+Bayesian model for player effects.
+""",
+}))
+_after("save(plots.coef_forest(coef, LANG)", ("md", {
+    "tr": """
+Başlangıç x, bitiş x ve pas uzunluğu birbirine bağlı (bitiş x ≈ başlangıç x + ileriye giden uzunluk); bu yüzden tek
+tek değil birlikte okunmalı: aynı yerden ileriye doğru uzayan pas daha riskli. Tek başına yorumlanabilenler: pas
+çizgisine en yakın rakip uzaklaştıkça başarı belirgin artıyor; yüksek ve alçak paslar yerden pasa göre çok daha riskli;
+baskı ve pas yolundaki rakip olumsuz.
+""",
+    "en": """
+Start x, end x and pass length are tied together (end x ≈ start x + forward length), so read them jointly: from the
+same spot, a pass that travels further forward is riskier. The ones that stand on their own: completion rises
+clearly as the nearest opponent moves away from the passing line; high and low passes are much riskier than ground
+passes; pressure and opponents in the lane hurt.
+""",
+}))
+_after('save(plots.passer_forest(passers, top=20, lang=LANG)', ("md", {
+    "tr": """
+Oyuncu etkilerinin standart sapması yaklaşık 0,33 logit, takımınki 0,15: aynı koşullarda pas atan oyuncular arasındaki
+fark, takımlar arasındakinin iki katı. En üstte Jorginho, Xhaka, Pedri ve Rodri var; hepsi oyunu derinden kuran orta
+saha oyuncuları. Aralıklar geniş (çoğu 0,3 ile 0,9 arası) ve iç içe geçiyor: ilk 20'nin kendi içindeki sırası
+güvenilir değil, ama hepsinin etkisi sıfırdan açıkça büyük.
+
+`added_per_100`: oyuncunun 100 pasının gerçekleşen değeri ile beklenen değeri arasındaki fark (xT cinsinden).
+""",
+    "en": """
+The standard deviation of player effects is about 0.33 logit, of team effects 0.15: players passing in the same
+situation differ about twice as much as teams do. At the top are Jorginho, Xhaka, Pedri and Rodri, all deep-lying
+playmakers. The intervals are wide (mostly 0.3 to 0.9) and overlap: the order within the top 20 is not reliable, but
+every one of them is clearly above zero.
+
+`added_per_100`: realised minus expected value per 100 passes, in xT.
+""",
+}))
+_after('display(allp[allp.team == "Turkey"]', ("md", {
+    "tr": """
+Türkiye Euro 2024'te 5 maçta 1.894 pas attı; isabet oranı %85,1, modelin aynı paslar için beklentisi %85,2. Takım,
+pasları ne beklenenden iyi ne kötü tamamladı.
+
+Oyuncu tablosu üç turnuvanın hepsini kapsıyor (en az 100 pas, `pct`: bu oyuncular arasındaki yüzdelik). Çağlar
+Söyüncü üst %5'te, Kaan Ayhan ve Arda Güler üst %15'te; Arda'nın aralığı sıfırı da içeriyor. Hakan Çalhanoğlu ortada.
+Aralıkların genişliği, birkaç yüz pasla oyuncular arasında kesin ayrım yapmanın zor olduğunu gösteriyor.
+""",
+    "en": """
+Türkiye attempted 1,894 passes in 5 matches at Euro 2024, completing 85.1% against a model expectation of 85.2% for
+the same passes: neither better nor worse than expected.
+
+The player table covers all three tournaments (at least 100 passes; `pct` is the percentile among those players).
+Çağlar Söyüncü is in the top 5%, Kaan Ayhan and Arda Güler in the top 15%, though Arda's interval includes zero.
+Hakan Çalhanoğlu sits in the middle. The width of the intervals shows how hard it is to separate players on a few
+hundred passes.
+""",
+}))
+_after("def frame_of(row):", ("md", {
+    "tr": """
+Üstte Türkiye'nin beklenen değeri en yüksek pası, altta en düşüğü. En düşük değerli pasın başarı olasılığı yüksek
+ama top ceza sahasından geri çıkıyor: pas tamamlansa bile takım tehlikeli bir bölgeden daha az tehlikeli birine
+geçiyor. Beklenen değer yalnızca risk değil, ilerleme de ölçüyor.
+""",
+    "en": """
+Above, Türkiye's highest expected-value pass; below, the lowest. The lowest one is likely to be completed, but it
+takes the ball back out of the box: even when it arrives, the team moves from a dangerous zone to a safer one.
+Expected value measures progress, not just risk.
+""",
+}))
