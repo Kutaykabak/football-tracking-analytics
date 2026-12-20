@@ -52,10 +52,11 @@ is usually the intended receiver but sometimes the interception point, which can
 
 **Definition.** Ball control is tracked from the events (passes, carries, receipts, recoveries, successful
 interceptions, keeper catches); StatsBomb's own possession field hides brief opponent control and with it the fastest
-regains. A loss is a change of control in open play; the time to regain is censored when the ball goes out, the
-opponent shoots, the half ends, or at 20 s.
+regains. A loss is a change of control in open play; the time to regain is censored when play restarts from a set piece
+(ball out or a foul, including set pieces awarded to the losing team), the opponent shoots, the half ends, or at 20 s.
 
-**Data.** 22,807 losses; 47% are regained within 20 s, 24% within 5 s. The ball is won back fastest in midfield and
+**Data.** 22,807 losses; 47% are regained in open play within 20 s (crude share; the Kaplan–Meier estimate is
+about 60%), 24% within 5 s. The ball is won back fastest in midfield and
 when more of the losing team's players are within 10 yards of the ball.
 
 **Model.** A Bayesian discrete-time hazard model (logit hazard by second, loss location, player counts from the 360
@@ -63,7 +64,8 @@ frame, score, minute) with two team effects: the **press effect** of the team th
 effect** of the team that won it. On 33 held-out matches it beats a time-only baseline (log-loss −0.0021,
 95% bootstrap interval −0.0030 to −0.0012).
 
-Ecuador, Spain, Argentina and Mexico press best; Spain also keeps the ball it wins better than anyone (escape effect
+Ecuador, Spain, Argentina and Mexico press best, though the 90% intervals are wide and overlap (Ecuador's rests
+on 225 losses); Spain also keeps the ball it wins better than anyone (escape effect
 −0.38). Türkiye are 35th of 48 for pressing and 23rd for escape, both indistinguishable from average; at Euro 2024 they
 regained 24.4% of losses within 5 s against 24.6% for everyone else.
 

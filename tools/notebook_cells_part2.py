@@ -15,8 +15,11 @@ kontrolünü yeni bir sahiplik saymadığı için en hızlı geri kazanmaları, 
 
 - **Kayıp:** kontrol aynı devrede rakibe geçiyor; rakibin ilk teması duran top değil, kaybeden takımın son teması şut değil.
 - **Geri kazanma (olay):** kaybeden takımın topu yeniden kontrol etmesi.
-- **Sansür:** top oyundan çıkıp duran topla devam ederse, rakip şut atarsa ya da devre biterse; ve en geç **20 sn**'de.
-  Sansürlenen kayıp "geri kazanılmadı" demek değil, "bu süre boyunca geri kazanılmadı" demek.
+- **Sansür:** oyun duran topla yeniden başlarsa (top oyun dışına çıktı ya da faul yapıldı), rakip şut atarsa ya da
+  devre biterse; ve en geç **20 sn**'de. Duran top kaybeden takıma verilse bile (taç, aut, korner, serbest vuruş)
+  kayıp sansürleniyor: top geri gelmiş olabilir ama pres onu açık oyunda geri almadı. Bu kararın etkisi aşağıdaki
+  duyarlılık analizinde sınanıyor. Sansürlenen kayıp "geri kazanılmadı" değil, "bu süre boyunca açık oyunda geri
+  kazanılmadı" demek.
 - **5 saniyede geri kazanma:** olay var ve süre ≤ 5 sn; duran topa dönen kayıp başarı sayılmıyor.
 """,
         "en": """
@@ -33,8 +36,11 @@ sample 39% of changes of control stayed inside one possession).
 - **Loss:** control passes to the opponent within the same half; the opponent's first touch is not a set piece and
   the losing team's last touch was not a shot.
 - **Regain (event):** the losing team controls the ball again.
-- **Censoring:** the ball goes out and play restarts from a set piece, the opponent shoots, or the half ends; and at
-  **20 s** at the latest. A censored loss means "not regained during that time", not "never regained".
+- **Censoring:** play restarts from a set piece (the ball went out or there was a foul), the opponent shoots, or the
+  half ends; and at **20 s** at the latest. Even when the set piece is awarded to the losing team (throw-in, goal
+  kick, corner, free kick) the loss is censored: the ball may be back, but the press did not win it in open play. The
+  sensitivity analysis below tests this choice. A censored loss means "not regained in open play during that time",
+  not "never regained".
 - **Regained within 5 s:** an event within 5 s; a loss that ends in a set piece does not count as a success.
 """,
     }),
@@ -125,6 +131,16 @@ save(plots.team_forest(press, "press", LANG), "11_press_teams.png")
 save(plots.team_forest(press, "escape", LANG), "12_escape_teams.png");
 """),
     ("code", """
+sens = pd.read_csv("reports/tables/press_teams_sens.csv")
+cmp = press.merge(sens, on="team", suffixes=("", "_sens"))
+print("Spearman press:", round(cmp.mean_press.corr(cmp.mean_press_sens, method="spearman"), 3),
+      "| escape:", round(cmp.mean_escape.corr(cmp.mean_escape_sens, method="spearman"), 3))
+print("sens fit:", json.load(open("models/hazard_full_sens_diag.json")))
+cmp["rank"] = cmp.mean_press.rank(ascending=False).astype(int)
+cmp["rank_sens"] = cmp.mean_press_sens.rank(ascending=False).astype(int)
+cmp.sort_values("rank")[["team", "rank", "rank_sens", "mean_press", "mean_press_sens"]].head(8)
+"""),
+    ("code", """
 press["rank_press"] = press.mean_press.rank(ascending=False).astype(int)
 press["rank_escape"] = press.mean_escape.rank(ascending=True).astype(int)
 display(press[press.team == "Turkey"].round(3))
@@ -146,13 +162,17 @@ def _after(marker: str, cell) -> None:
 
 _after("s2.index.name", ("md", {
     "tr": """
-Üç turnuvada 22.807 top kaybı var. Topların %47'si 20 saniye içinde açık oyunda geri kazanılıyor, %24'ü ilk 5
-saniyede. Kayıpların dörtte biri duran topla, %5'i rakibin şutuyla sona eriyor. Hızlı geri kazanma en çok 2022 Dünya
+Üç turnuvada 22.807 top kaybı var. %47'si 20 saniye içinde açık oyunda geri kazanılıyor, %24'ü ilk 5 saniyede. %47
+ham bir oran: sansürlenen kayıpları "geri kazanılmadı" sayıyor. Sansürü hesaba katan Kaplan–Meier tahmini 20 saniyede
+yaklaşık %60. Kayıpların dörtte biri duran topla sona eriyor (bu duran topların %41'i kaybeden takıma, %59'u kazanan
+takıma veriliyor), %5'i rakibin şutuyla. Hızlı geri kazanma en çok 2022 Dünya
 Kupası'nda (%26,5), en az Euro 2020'de (%21,3).
 """,
     "en": """
-There are 22,807 losses across the three tournaments. 47% of them are regained in open play within 20 seconds, 24%
-within the first 5. A quarter end in a set piece and 5% in an opponent's shot. Fast regains are most common at the
+There are 22,807 losses across the three tournaments. 47% are regained in open play within 20 seconds, 24% within
+the first 5. The 47% is a crude share that counts censored losses as not regained; the Kaplan–Meier estimate, which
+accounts for censoring, is about 60% at 20 seconds. A quarter of losses end in a set piece (41% of those set pieces are
+awarded to the losing team, 59% to the winning team) and 5% in an opponent's shot. Fast regains are most common at the
 2022 World Cup (26.5%) and least common at Euro 2020 (21.3%).
 """,
 }))

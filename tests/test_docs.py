@@ -40,3 +40,31 @@ def test_part2_states_horizon_and_censoring():
     md = " ".join(" ".join(b["tr"].split() + b["en"].split()) for k, b in CELLS_PART2 if k == "md").lower()
     assert "20 sn" in md and "20 s" in md
     assert "sansür" in md and "censor" in md
+
+
+def _part2_md():
+    from notebook_cells_part2 import CELLS_PART2
+    return " ".join(" ".join(b["tr"].split() + b["en"].split()) for k, b in CELLS_PART2 if k == "md").lower()
+
+
+def test_part2_definition_mentions_fouls_and_set_piece_to_loser():
+    md = _part2_md()
+    assert "faul" in md and "foul" in md
+    assert "kaybeden takıma" in md and "awarded to the losing team" in md
+
+
+def test_part2_crude_share_vs_kaplan_meier():
+    md = _part2_md()
+    assert "ham" in md and "crude" in md and "%60" in md and "60%" in md
+
+
+def test_part2_has_sensitivity_cell():
+    from notebook_cells_part2 import CELLS_PART2
+    assert any(k == "code" and "press_teams_sens" in b for k, b in CELLS_PART2)
+
+
+def test_readme_part2_ranking_caveat():
+    en = (ROOT / "README.md").read_text(encoding="utf-8")
+    tr = (ROOT / "README.tr.md").read_text(encoding="utf-8")
+    assert "overlap" in en.split("## Part 2")[1].split("## Run it")[0]
+    assert "iç içe" in tr.split("## Bölüm 2")[1].split("## Çalıştırma")[0]

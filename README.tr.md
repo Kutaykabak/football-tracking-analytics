@@ -52,10 +52,12 @@ noktası çoğunlukla hedeflenen alıcı, ama bazen topun kesildiği yer; bu, mo
 
 **Tanım.** Topun kimde olduğu olaylardan izleniyor (pas, top sürme, top alma, top kazanma, başarılı araya girme,
 kalecinin topu tutması); StatsBomb'un kendi possession alanı rakibin kısa süreli kontrolünü ve onunla birlikte en
-hızlı geri kazanmaları gizliyor. Kayıp, açık oyunda kontrolün rakibe geçmesi; geri kazanma süresi top oyundan
-çıkınca, rakip şut atınca, devre bitince ya da 20 sn'de sansürleniyor.
+hızlı geri kazanmaları gizliyor. Kayıp, açık oyunda kontrolün rakibe geçmesi; geri kazanma süresi oyun duran
+topla yeniden başlayınca (top oyun dışına çıktı ya da faul; duran top kaybeden takıma verilse bile), rakip şut atınca,
+devre bitince ya da 20 sn'de sansürleniyor.
 
-**Veri.** 22.807 kayıp; %47'si 20 sn içinde, %24'ü ilk 5 sn'de geri kazanılıyor. Top en hızlı orta sahada ve kayıp
+**Veri.** 22.807 kayıp; %47'si 20 sn içinde açık oyunda geri kazanılıyor (ham oran; Kaplan–Meier tahmini yaklaşık
+%60), %24'ü ilk 5 sn'de. Top en hızlı orta sahada ve kayıp
 anında topun 10 yarda çevresinde kaybeden takımdan daha çok oyuncu varken geri alınıyor.
 
 **Model.** Bayesçi ayrık zamanlı tehlike modeli (saniyeye göre logit tehlike, kayıp yeri, 360 çerçevesindeki oyuncu
@@ -63,7 +65,8 @@ sayıları, skor, dakika) ve iki takım etkisi: topu kaybeden takımın **pres e
 etkisi**. Ayrılmış 33 maçta yalnız zamana bakan temel modeli geçiyor (log-kayıp −0,0021, %95 bootstrap aralığı
 −0,0030 ile −0,0012).
 
-En iyi pres yapanlar Ekvador, İspanya, Arjantin ve Meksika; İspanya kazandığı topu da herkesten iyi tutuyor (kaçış
+En iyi pres yapanlar Ekvador, İspanya, Arjantin ve Meksika, ama %90 aralıkları geniş ve iç içe (Ekvador'unki 225
+kayba dayanıyor); İspanya kazandığı topu da herkesten iyi tutuyor (kaçış
 etkisi −0,38). Türkiye preste 48 takım arasında 35., kaçışta 23.; ikisinde de ortalamadan ayırt edilemiyor. Euro
 2024'te kayıplarının %24,4'ünü 5 sn'de geri aldı, diğer takımlar %24,6.
 
