@@ -10,7 +10,8 @@ _FAIL = {"Incomplete", "Out"}
 _EXCLUDED = {"Pass Offside", "Unknown", "Injury Clearance"}
 
 COLUMNS = ["match_id", "event_id", "team", "player_id", "player", "x", "y", "end_x", "end_y",
-           "length", "angle", "height", "body_part", "under_pressure", "success", "actor_gap"]
+           "length", "angle", "height", "body_part", "under_pressure", "success", "actor_gap",
+           "nearest_opp_line", "opp_in_lane", "n_visible_opp", "n_visible_team", "visible_area"]
 
 
 def classify_outcome(pass_obj: dict) -> int | None:
@@ -45,8 +46,9 @@ def _actor_gap(frame: dict, loc: list[float]) -> float:
 
 
 def _extra_columns(frame: dict, start, end) -> dict:
-    """Task 3'te geometri sütunları buraya eklenir."""
-    return {}
+    from src.futbol.geometry import pass_geometry
+
+    return pass_geometry(frame, start, end)
 
 
 def build_pass_rows(events: list[dict], frames: list[dict] | None, match_id: int) -> pd.DataFrame:

@@ -68,3 +68,10 @@ def test_none_frames_gives_empty_table():
 def test_actor_matches_event_location():
     df = build_pass_rows(EVENTS, FRAMES, match_id=1)
     assert df.loc[0, "actor_gap"] < 2.0
+
+
+def test_rows_include_geometry_columns():
+    df = build_pass_rows(EVENTS, FRAMES, match_id=1)
+    for col in ["nearest_opp_line", "opp_in_lane", "n_visible_opp", "n_visible_team", "visible_area"]:
+        assert col in df.columns
+    assert df.loc[0, "n_visible_opp"] == 1 and df.loc[0, "opp_in_lane"] == 1
