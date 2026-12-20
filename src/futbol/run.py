@@ -196,8 +196,25 @@ def step_value() -> None:
     print(table.head(15).round(3).to_string())
 
 
+def step_losses() -> None:
+    from pathlib import Path
+
+    from src.futbol.possessions import build_loss_table
+    from src.futbol.statsbomb import match_ids
+
+    df = build_loss_table(match_ids())
+    out = Path("data/processed/losses.parquet")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(out, index=False)
+    r5 = ((df.event == 1) & (df["T"] <= 5)).mean()
+    print(f"{len(df)} kayip, {df.match_id.nunique()} mac, olay orani {df.event.mean():.3f}, "
+          f"5 sn geri kazanma {r5:.3f}, cerceve payi {df.has_frame.mean():.3f}")
+    print(df.censor.value_counts(normalize=True).round(3).to_string())
+    print(df["T"].describe().round(2).to_string())
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
-         "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value}
+         "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses}
 
 
 def main(argv: list[str]) -> None:
