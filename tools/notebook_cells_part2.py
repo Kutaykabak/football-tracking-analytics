@@ -134,3 +134,119 @@ oth24 = losses[(losses.team != "Turkey") & losses.match_id.isin(e24)]
 print(len(tur24), round(regain_within(tur24), 3), "| Euro 2024 others:", round(regain_within(oth24), 3))
 """),
 ]
+
+
+def _after(marker: str, cell) -> None:
+    for i, (kind, body) in enumerate(CELLS_PART2):
+        if kind == "code" and marker in body:
+            CELLS_PART2.insert(i + 1, cell)
+            return
+    raise KeyError(marker)
+
+
+_after("s2.index.name", ("md", {
+    "tr": """
+Üç turnuvada 22.807 top kaybı var. Topların %47'si 20 saniye içinde açık oyunda geri kazanılıyor, %24'ü ilk 5
+saniyede. Kayıpların dörtte biri duran topla, %5'i rakibin şutuyla sona eriyor. Hızlı geri kazanma en çok 2022 Dünya
+Kupası'nda (%26,5), en az Euro 2020'de (%21,3).
+""",
+    "en": """
+There are 22,807 losses across the three tournaments. 47% of them are regained in open play within 20 seconds, 24%
+within the first 5. A quarter end in a set piece and 5% in an opponent's shot. Fast regains are most common at the
+2022 World Cup (26.5%) and least common at Euro 2020 (21.3%).
+""",
+}))
+_after('save(plots.km_plot(curves, LANG)', ("md", {
+    "tr": """
+Ekvador kayıplarının %42'sini ilk 5 saniyede geri alıyor; Ukrayna %23, Türkiye %25 (genel ortalama %24). Ham eğriler
+takımların topu nerede kaybettiğini ve kime kaybettiğini hesaba katmıyor; bunu aşağıdaki model yapıyor.
+""",
+    "en": """
+Ecuador win back 42% of their losses within 5 seconds; Ukraine 23%, Türkiye 25% (overall 24%). Raw curves ignore where
+and to whom a team loses the ball; the model below accounts for that.
+""",
+}))
+_after('save(plots.regain_map(losses, LANG)', ("md", {
+    "tr": """
+Top en hızlı orta sahada geri kazanılıyor (%26–29). Kendi ceza sahası önünde ve rakip ceza sahasında oran %14–17'ye
+iniyor: rakip ceza sahasında kaybedilen top çoğu zaman kaleciye ya da auta gidiyor ve başarı sayılmıyor.
+""",
+    "en": """
+The ball is won back fastest in midfield (26–29%). In front of a team's own box and inside the opponent's box the rate
+falls to 14–17%: a ball lost in the opponent's box usually goes to the keeper or out of play and does not count.
+""",
+}))
+_after("cp = losses.groupby", ("md", {
+    "tr": """
+StatsBomb'un "counterpress" işareti olan kayıplarda 5 saniyede geri kazanma daha düşük (%18,8'e karşı %26,6). Bu,
+karşı presin zararlı olduğu anlamına gelmiyor. İşaret bir baskı olayı gerektiriyor; top ikili mücadelede hemen geri
+alındığında baskı olayı hiç kaydedilmeyebiliyor. İşaret "pres yapıldı"yı gösteriyor, "pres işe yaradı"yı değil.
+""",
+    "en": """
+Losses with StatsBomb's "counterpress" flag are regained within 5 s less often (18.8% vs 26.6%). That does not mean
+counter-pressing hurts. The flag needs a pressure event, and when the ball is won straight back in a duel no pressure
+event may be recorded at all. The flag says a press happened, not that it worked.
+""",
+}))
+_after('save(plots.hazard_baseline_plot(hz, LANG)', ("md", {
+    "tr": """
+Test kümesinde (33 maç) tam model, yalnız saniyeye bakan temel modelden daha iyi: log-kayıp farkı −0,0021
+[−0,0030; −0,0012], AUC 0,66'ya karşı 0,63. Fark küçük; topun ne zaman geri kazanılacağı büyük ölçüde rastlantısal.
+
+En güçlü etki, topun 10 yarda çevresindeki kendi oyuncu sayısı (standart sapma başına +0,23 logit): kayıp anında
+topun yakınında daha çok oyuncusu olan takım topu daha çabuk alıyor. Kenara yakın kayıplar da daha çabuk geri
+alınıyor (+0,17; taç çizgisi bir savunmacı gibi çalışıyor). Önde olan takım biraz daha az hızlı geri alıyor (−0,04).
+Rakibin topun yakınındaki oyuncu sayısının ve dakikanın etkisi belirsiz. Takım etkilerinin yayılımı: pres σ 0,15,
+kaçış σ 0,19.
+""",
+    "en": """
+On the test set (33 matches) the full model beats a model that only knows the second: log-loss difference −0.0021
+[−0.0030, −0.0012], AUC 0.66 vs 0.63. The gain is small; when a ball is won back is largely down to chance.
+
+The strongest effect is the number of the losing team's players within 10 yards of the ball (+0.23 logit per SD):
+teams with more players near the ball at the moment of the loss win it back faster. Losses near the touchline are
+also regained faster (+0.17; the line works like an extra defender). A team that is ahead regains a little more
+slowly (−0.04). The opponent's numbers near the ball and the minute have no clear effect. Spread of team effects:
+press σ 0.15, escape σ 0.19.
+""",
+}))
+_after('save(plots.team_forest(press, "escape", LANG)', ("md", {
+    "tr": """
+Pres etkisinde başta Ekvador, İspanya, Arjantin ve Meksika var; 1.147 kayıpla İspanya'nın aralığı en dar ve sıfırın
+açıkça üstünde. En altta Ukrayna, Finlandiya, İsveç, Gana ve Galler. Kaçış etkisinde düşük değer iyi: kazandığı topu
+en iyi tutanlar İspanya (−0,38), Almanya (−0,36), İtalya (−0,33) ve Fransa (−0,24); en çok zorlananlar Uruguay,
+İran, Slovenya ve Japonya. İspanya iki listenin de başında: topu hem çabuk geri alıyor hem de geri verdirmiyor.
+""",
+    "en": """
+Ecuador, Spain, Argentina and Mexico lead the press effect; with 1,147 losses Spain's interval is the narrowest and
+clearly above zero. Ukraine, Finland, Sweden, Ghana and Wales are at the bottom. For the escape effect lower is
+better: Spain (−0.38), Germany (−0.36), Italy (−0.33) and France (−0.24) keep the ball they win best; Uruguay, Iran,
+Slovenia and Japan struggle most. Spain top both lists: they win the ball back quickly and rarely give it back.
+""",
+}))
+_after('print(len(tur24)', ("md", {
+    "tr": """
+Türkiye pres etkisinde 48 takım arasında 35. (−0,06 [−0,17; +0,06]), kaçış etkisinde 23.; ikisinde de aralık sıfırı
+içeriyor, yani ortalama bir takımdan ayırt edilemiyor. Euro 2024'te 340 kaybın %24,4'ünü 5 saniyede geri aldı;
+turnuvanın geri kalanı %24,6.
+
+### Sınırlar
+
+- Sansürün bağımsız olduğu varsayılıyor; oysa topun auta gitmesi ya da rakibin şut atması rastgele değil.
+- Millî takım kadroları turnuvalar arasında değişiyor; takım etkisi üç turnuvanın ortalaması.
+- 360 çerçevesi olmayan %10'luk kayıp modelde yok (Kaplan–Meier ve 5 saniye oranlarında var).
+- Oyuncu hızı ve alan kontrolü yok; Bölüm 3'te ele alınacak.
+""",
+    "en": """
+Türkiye rank 35th of 48 for the press effect (−0.06 [−0.17, +0.06]) and 23rd for escape; both intervals include zero,
+so Türkiye cannot be told apart from an average team. At Euro 2024 they won back 24.4% of 340 losses within 5 seconds;
+the rest of the tournament managed 24.6%.
+
+### Limitations
+
+- Censoring is assumed independent, but the ball going out or the opponent shooting is not random.
+- National squads change between tournaments; a team effect is an average over three tournaments.
+- The 10% of losses without a 360 frame are not in the model (they are in the Kaplan–Meier curves and 5 s rates).
+- No player velocities or pitch control yet; Part 3 addresses this.
+""",
+}))
