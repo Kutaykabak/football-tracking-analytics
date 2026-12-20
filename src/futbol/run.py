@@ -18,7 +18,21 @@ def step_download() -> None:
     print(f"{len(ids)} maç, {missing} tanesinde 360 yok")
 
 
-STEPS = {"download": step_download}
+def step_passes() -> None:
+    from pathlib import Path
+
+    from src.futbol.passes import build_pass_table
+    from src.futbol.statsbomb import match_ids
+
+    df = build_pass_table(match_ids())
+    out = Path("data/processed/passes.parquet")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(out, index=False)
+    print(f"{len(df)} pas, {df.match_id.nunique()} maç, başarı oranı {df.success.mean():.3f}, "
+          f"actor_gap medyanı {df.actor_gap.median():.2f}, actor yok {df.actor_gap.isna().mean():.3%}")
+
+
+STEPS = {"download": step_download, "passes": step_passes}
 
 
 def main(argv: list[str]) -> None:
