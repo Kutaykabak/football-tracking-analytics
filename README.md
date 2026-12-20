@@ -9,8 +9,8 @@ extracted from broadcast video**.
 | Part | Question | Status |
 |---|---|---|
 | 1 | Pass risk and value (StatsBomb 360) | done |
-| 2 | Counter-pressing after a turnover (survival analysis) | next |
-| 3 | Pitch control, and what is lost without player velocities | planned |
+| 2 | Counter-pressing after a turnover (survival analysis) | done |
+| 3 | Pitch control, and what is lost without player velocities | next |
 | 4 | Positions from broadcast video and how their error propagates | planned |
 
 ## Part 1: pass risk and value
@@ -48,6 +48,28 @@ expected 85.2%.
 **Limitations.** 360 frames have no velocities and only show what the camera sees. The end point of a failed pass
 is usually the intended receiver but sometimes the interception point, which can flatter the model.
 
+## Part 2: pressing after a loss
+
+**Definition.** Ball control is tracked from the events (passes, carries, receipts, recoveries, successful
+interceptions, keeper catches); StatsBomb's own possession field hides brief opponent control and with it the fastest
+regains. A loss is a change of control in open play; the time to regain is censored when the ball goes out, the
+opponent shoots, the half ends, or at 20 s.
+
+**Data.** 22,807 losses; 47% are regained within 20 s, 24% within 5 s. The ball is won back fastest in midfield and
+when more of the losing team's players are within 10 yards of the ball.
+
+**Model.** A Bayesian discrete-time hazard model (logit hazard by second, loss location, player counts from the 360
+frame, score, minute) with two team effects: the **press effect** of the team that lost the ball and the **escape
+effect** of the team that won it. On 33 held-out matches it beats a time-only baseline (log-loss −0.0021,
+95% bootstrap interval −0.0030 to −0.0012).
+
+Ecuador, Spain, Argentina and Mexico press best; Spain also keeps the ball it wins better than anyone (escape effect
+−0.38). Türkiye are 35th of 48 for pressing and 23rd for escape, both indistinguishable from average; at Euro 2024 they
+regained 24.4% of losses within 5 s against 24.6% for everyone else.
+
+![Regain curves](reports/figures/en/08_km.png)
+![Press effect by team](reports/figures/en/11_press_teams.png)
+
 ## Run it
 
 ```
@@ -59,6 +81,9 @@ py -m src.futbol.run baselines
 py -m src.futbol.run bayes         # train-only fit for the test comparison (~30 min)
 py -m src.futbol.run bayes_full    # final fit on all passes for the ranking (~30 min)
 py -m src.futbol.run value
+py -m src.futbol.run losses
+py -m src.futbol.run hazard        # train-only hazard model for the test comparison (~20 min)
+py -m src.futbol.run hazard_full   # final hazard model for the team effects (~25 min)
 py tools/make_notebooks.py         # notebooks/football_analysis.ipynb (EN), futbol_analizi.ipynb (TR)
 py -m pytest -q
 ```

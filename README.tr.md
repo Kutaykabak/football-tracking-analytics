@@ -9,8 +9,8 @@ topu ne kadar çabuk geri kazanıyor**, **sahanın hangi kısmını kim kontrol 
 | Bölüm | Soru | Durum |
 |---|---|---|
 | 1 | Pas riski ve değeri (StatsBomb 360) | tamam |
-| 2 | Top kaybı sonrası pres (sağkalım analizi) | sıradaki |
-| 3 | Alan kontrolü ve oyuncu hızı bilinmeyince ne kaybediliyor | planlandı |
+| 2 | Top kaybı sonrası pres (sağkalım analizi) | tamam |
+| 3 | Alan kontrolü ve oyuncu hızı bilinmeyince ne kaybediliyor | sıradaki |
 | 4 | Yayın görüntüsünden konum ve hatanın modele yayılması | planlandı |
 
 ## Bölüm 1: pas riski ve değeri
@@ -48,6 +48,28 @@ tamamladı, beklenen %85,2'ydi.
 **Sınırlar.** 360 çerçevesinde oyuncu hızı yok ve yalnızca kameranın gördüğü oyuncular var. Başarısız pasın bitiş
 noktası çoğunlukla hedeflenen alıcı, ama bazen topun kesildiği yer; bu, modeli olduğundan iyi gösterebilir.
 
+## Bölüm 2: top kaybından sonra pres
+
+**Tanım.** Topun kimde olduğu olaylardan izleniyor (pas, top sürme, top alma, top kazanma, başarılı araya girme,
+kalecinin topu tutması); StatsBomb'un kendi possession alanı rakibin kısa süreli kontrolünü ve onunla birlikte en
+hızlı geri kazanmaları gizliyor. Kayıp, açık oyunda kontrolün rakibe geçmesi; geri kazanma süresi top oyundan
+çıkınca, rakip şut atınca, devre bitince ya da 20 sn'de sansürleniyor.
+
+**Veri.** 22.807 kayıp; %47'si 20 sn içinde, %24'ü ilk 5 sn'de geri kazanılıyor. Top en hızlı orta sahada ve kayıp
+anında topun 10 yarda çevresinde kaybeden takımdan daha çok oyuncu varken geri alınıyor.
+
+**Model.** Bayesçi ayrık zamanlı tehlike modeli (saniyeye göre logit tehlike, kayıp yeri, 360 çerçevesindeki oyuncu
+sayıları, skor, dakika) ve iki takım etkisi: topu kaybeden takımın **pres etkisi**, topu kazanan takımın **kaçış
+etkisi**. Ayrılmış 33 maçta yalnız zamana bakan temel modeli geçiyor (log-kayıp −0,0021, %95 bootstrap aralığı
+−0,0030 ile −0,0012).
+
+En iyi pres yapanlar Ekvador, İspanya, Arjantin ve Meksika; İspanya kazandığı topu da herkesten iyi tutuyor (kaçış
+etkisi −0,38). Türkiye preste 48 takım arasında 35., kaçışta 23.; ikisinde de ortalamadan ayırt edilemiyor. Euro
+2024'te kayıplarının %24,4'ünü 5 sn'de geri aldı, diğer takımlar %24,6.
+
+![Geri kazanma eğrileri](reports/figures/tr/08_km.png)
+![Takımların pres etkisi](reports/figures/tr/11_press_teams.png)
+
 ## Çalıştırma
 
 ```
@@ -59,6 +81,9 @@ py -m src.futbol.run baselines
 py -m src.futbol.run bayes         # test karşılaştırması için yalnız eğitim kümesiyle (~30 dk)
 py -m src.futbol.run bayes_full    # sıralama için tüm paslarla son model (~30 dk)
 py -m src.futbol.run value
+py -m src.futbol.run losses
+py -m src.futbol.run hazard        # test karşılaştırması için yalnız eğitim maçlarıyla (~20 dk)
+py -m src.futbol.run hazard_full   # takım etkileri için son tehlike modeli (~25 dk)
 py tools/make_notebooks.py         # notebooks/futbol_analizi.ipynb (TR), football_analysis.ipynb (EN)
 py -m pytest -q
 ```
