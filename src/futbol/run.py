@@ -114,11 +114,11 @@ def step_bayes() -> None:
     print(f"tahmini süre {est_h:.2f} saat; fit {len(fit_rows)} pasla", flush=True)
 
     t0 = time.time()
-    idata = fit_hierarchical(Z[fit_rows], y[fit_rows], pl[fit_rows], tm[fit_rows], tune=2000)
+    idata = fit_hierarchical(Z[fit_rows], y[fit_rows], pl[fit_rows], tm[fit_rows], tune=2000, chains=4)
     idata.to_netcdf("models/bayes_pass.nc")  # tanıdan önce kaydet
     diag = diagnostics(idata)
     diag.update({"fit_rows": int(len(fit_rows)), "train_rows": int(len(tr)), "est_hours": est_h,
-                 "tune": 2000, "minutes": (time.time() - t0) / 60})
+                 "tune": 2000, "chains": 4, "minutes": (time.time() - t0) / 60})
     print(diag, flush=True)
     json.dump(diag, open("models/bayes_diag.json", "w"), indent=1)
 
