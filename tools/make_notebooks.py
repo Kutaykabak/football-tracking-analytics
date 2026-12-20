@@ -15,13 +15,14 @@ OUT = {"tr": ROOT / "notebooks" / "futbol_analizi.ipynb", "en": ROOT / "notebook
 
 sys.path.insert(0, str(Path(__file__).parent))
 from notebook_cells import CELLS  # noqa: E402
+from notebook_cells_part2 import CELLS_PART2  # noqa: E402
 
 
 def build(lang: str) -> nbf.NotebookNode:
     nb = nbf.v4.new_notebook()
     nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
     cells = [nbf.v4.new_code_cell(f'LANG = "{lang}"')]
-    for kind, body in CELLS:
+    for kind, body in CELLS + CELLS_PART2:
         if kind == "md":
             cells.append(nbf.v4.new_markdown_cell(body[lang].strip()))
         else:

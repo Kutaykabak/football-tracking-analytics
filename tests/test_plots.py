@@ -57,3 +57,28 @@ def test_heatmaps_draw_pitch_lines_above_cells():
         mesh_z = max(c.get_zorder() for c in ax.collections)
         line_z = max(l.get_zorder() for l in ax.lines)
         assert line_z > mesh_z
+
+
+from types import SimpleNamespace  # noqa: E402
+
+KM = {"all": (np.array([0, 5, 10.]), np.array([0, .2, .4])),
+      "Spain": (np.array([0, 5, 10.]), np.array([0, .3, .5]))}
+LOSSES = pd.DataFrame({"x": np.repeat([10.0, 100.0], 40), "y": np.repeat([10.0, 40.0], 40),
+                       "T": np.tile([2.0, 8.0], 40), "event": np.ones(80, int)})
+TEAMS = pd.DataFrame({"team": ["Spain", "Turkey", "Wales"], "mean_press": [0.3, 0.0, -0.2],
+                      "hdi_low_press": [0.1, -0.2, -0.4], "hdi_high_press": [0.5, 0.2, 0.0]})
+IDATA = {"posterior": {"gamma": SimpleNamespace(values=np.random.default_rng(0).normal(-2, .1, (2, 30, 20)))}}
+
+CALLS2 = {
+    "km_plot": lambda lang: plots.km_plot(KM, lang),
+    "regain_map": lambda lang: plots.regain_map(LOSSES, lang),
+    "team_forest": lambda lang: plots.team_forest(TEAMS, "press", lang),
+    "hazard_baseline_plot": lambda lang: plots.hazard_baseline_plot(IDATA, lang),
+}
+
+
+@pytest.mark.parametrize("name", list(CALLS2))
+def test_part2_plots_bilingual(name):
+    tr, en = CALLS2[name]("tr"), CALLS2[name]("en")
+    assert isinstance(tr, Figure) and isinstance(en, Figure)
+    assert _texts(tr) != _texts(en)

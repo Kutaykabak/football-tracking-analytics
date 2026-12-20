@@ -179,3 +179,117 @@ def xt_map(grid: np.ndarray, lang: str = "tr"):
     cb.set_label(L["xt_cbar"], color=INK2)
     ax.set_title(L["xt_title"], color=INK, loc="left", fontsize=11)
     return fig
+
+
+# --- Bölüm 2: pres ---
+GREY = "#898781"
+SERIES = [BLUE, ORANGE, AQUA, "#eda100"]
+LABELS_PART2 = {
+    "tr": {
+        "km_title": "Top kaybından sonra geri kazanma (Kaplan–Meier)",
+        "km_x": "Kayıptan sonra geçen süre (sn)", "km_y": "Topu geri kazanmış olma olasılığı",
+        "all": "Tüm takımlar",
+        "rm_title": "Kayıp yerine göre 5 saniyede geri kazanma oranı", "rm_cbar": "5 sn içinde geri kazanma",
+        "rm_note": "Kaybeden takımın hücum yönü soldan sağa; 30'dan az kayıplı bölgeler boş.",
+        "tf_title_press": "Pres etkisi: topu ne çabuk geri alıyor (logit, %90 HDI)",
+        "tf_title_escape": "Kaçış etkisi: kazandığı topu ne kadar tutuyor (logit, %90 HDI)",
+        "tf_x_press": "Geri kazanma tehlikesine etki (logit)",
+        "tf_x_escape": "Rakibin geri kazanma tehlikesine etki (logit; düşük = iyi)",
+        "hb_title": "Temel tehlike: saniye başına geri kazanma olasılığı",
+        "hb_x": "Kayıptan sonraki saniye", "hb_y": "O saniyede geri kazanma olasılığı",
+    },
+    "en": {
+        "km_title": "Regaining the ball after a loss (Kaplan–Meier)",
+        "km_x": "Seconds since the loss", "km_y": "Probability the ball has been regained",
+        "all": "All teams",
+        "rm_title": "Share of losses regained within 5 seconds, by loss location", "rm_cbar": "Regained within 5 s",
+        "rm_note": "Losing team attacks left to right; zones with fewer than 30 losses left blank.",
+        "tf_title_press": "Press effect: how fast a team wins the ball back (logit, 90% HDI)",
+        "tf_title_escape": "Escape effect: how well a team keeps the ball it just won (logit, 90% HDI)",
+        "tf_x_press": "Effect on the regain hazard (logit)",
+        "tf_x_escape": "Effect on the opponent's regain hazard (logit; lower = better)",
+        "hb_title": "Baseline hazard: probability of a regain in each second",
+        "hb_x": "Second after the loss", "hb_y": "Probability of regaining in that second",
+    },
+}
+for _lang in LABELS:
+    LABELS[_lang].update(LABELS_PART2[_lang])
+
+
+def km_plot(curves: dict, lang: str = "tr"):
+    L = LABELS[lang]
+    fig, ax = plt.subplots(figsize=(7, 5), facecolor=SURFACE)
+    _style(ax)
+    k = 0
+    for name, (t, cum) in curves.items():
+        if name == "all":
+            ax.step(t, cum, where="post", color=GREY, lw=1.5, ls="--", label=L["all"])
+        else:
+            ax.step(t, cum, where="post", color=SERIES[k % len(SERIES)], lw=2, label=name)
+            k += 1
+    ax.set(xlim=(0, 20), ylim=(0, None))
+    ax.set_title(L["km_title"], color=INK, loc="left", fontsize=11)
+    ax.set_xlabel(L["km_x"], color=INK2)
+    ax.set_ylabel(L["km_y"], color=INK2)
+    ax.legend(frameon=False, fontsize=9, loc="lower right")
+    fig.tight_layout()
+    return fig
+
+
+def regain_map(df: pd.DataFrame, lang: str = "tr", bins=(6, 4), min_n: int = 30):
+    L = LABELS[lang]
+    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1, line_zorder=2)
+    fig, ax = pitch.draw(figsize=(8, 5.6))
+    fig.set_facecolor(SURFACE)
+    won = ((df["event"] == 1) & (df["T"] <= 5)).astype(float)
+    stat = pitch.bin_statistic(df.x, df.y, values=won, statistic="mean", bins=bins)
+    cnt = pitch.bin_statistic(df.x, df.y, statistic="count", bins=bins)["statistic"]
+    stat["statistic"] = np.where(cnt >= min_n, stat["statistic"], np.nan)
+    cmap = LinearSegmentedColormap.from_list("seq", ["#cde2fb", "#2a78d6", "#0d366b"])
+    mesh = pitch.heatmap(stat, ax=ax, cmap=cmap, edgecolors=SURFACE, lw=0.5)
+    cb = fig.colorbar(mesh, ax=ax, shrink=0.7, pad=0.02)
+    cb.set_label(L["rm_cbar"], color=INK2)
+    ax.set_title(L["rm_title"], color=INK, loc="left", fontsize=11)
+    fig.text(0.02, 0.02, L["rm_note"], color=INK2, fontsize=8)
+    return fig
+
+
+def team_forest(table: pd.DataFrame, which: str, lang: str = "tr", highlight: str = "Turkey"):
+    L = LABELS[lang]
+    m, lo, hi = f"mean_{which}", f"hdi_low_{which}", f"hdi_high_{which}"
+    t = table.sort_values(m, ascending=False).reset_index(drop=True)
+    fig, ax = plt.subplots(figsize=(7, 0.22 * len(t) + 1.3), facecolor=SURFACE)
+    _style(ax)
+    y = np.arange(len(t))[::-1]
+    colors = [ORANGE if tm == highlight else BLUE for tm in t.team]
+    ax.hlines(y, t[lo], t[hi], color=colors, lw=1.6)
+    ax.scatter(t[m], y, color=colors, s=28, edgecolors=SURFACE, linewidths=1, zorder=3)
+    ax.axvline(0, color=MUTED, lw=1)
+    ax.set_yticks(y, t.team, fontsize=8)
+    for lbl in ax.get_yticklabels():
+        if lbl.get_text() == highlight:
+            lbl.set_color(INK)
+            lbl.set_fontweight("bold")
+    ax.grid(axis="y", visible=False)
+    ax.set_title(L[f"tf_title_{which}"], color=INK, loc="left", fontsize=11)
+    ax.set_xlabel(L[f"tf_x_{which}"], color=INK2)
+    fig.tight_layout()
+    return fig
+
+
+def hazard_baseline_plot(idata, lang: str = "tr"):
+    L = LABELS[lang]
+    g = idata["posterior"]["gamma"].values
+    g = g.reshape((-1,) + g.shape[2:])
+    h = 1.0 / (1.0 + np.exp(-g))
+    sec = np.arange(1, h.shape[1] + 1)
+    fig, ax = plt.subplots(figsize=(7, 4.5), facecolor=SURFACE)
+    _style(ax)
+    ax.fill_between(sec, np.quantile(h, 0.05, axis=0), np.quantile(h, 0.95, axis=0), color=BLUE, alpha=0.2, lw=0)
+    ax.plot(sec, h.mean(0), color=BLUE, lw=2, marker="o", ms=5, mec=SURFACE, mew=1)
+    ax.set(xlim=(0.5, sec[-1] + 0.5), ylim=(0, None))
+    ax.set_title(L["hb_title"], color=INK, loc="left", fontsize=11)
+    ax.set_xlabel(L["hb_x"], color=INK2)
+    ax.set_ylabel(L["hb_y"], color=INK2)
+    fig.tight_layout()
+    return fig

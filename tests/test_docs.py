@@ -33,3 +33,10 @@ def test_sensitivity_not_described_as_nested():
 def test_requirements_list_sampler_and_kernel():
     req = (ROOT / "requirements.txt").read_text(encoding="utf-8").split()
     assert "nutpie" in req and "ipykernel" in req
+
+
+def test_part2_states_horizon_and_censoring():
+    from notebook_cells_part2 import CELLS_PART2
+    md = " ".join(" ".join(b["tr"].split() + b["en"].split()) for k, b in CELLS_PART2 if k == "md").lower()
+    assert "20 sn" in md and "20 s" in md
+    assert "sansür" in md and "censor" in md
