@@ -83,3 +83,9 @@ def diagnostics(idata) -> dict:
 
     s = az.summary(idata, var_names=["alpha", "beta", "sigma_player", "sigma_team"])
     return {"rhat_max": float(s["r_hat"].max()), "ess_bulk_min": float(s["ess_bulk"].min())}
+
+
+def coef_table(idata, names: list[str]) -> pd.DataFrame:
+    b = _draws(idata, "beta")
+    lo, hi = _hdi(b, 0.9)
+    return pd.DataFrame({"name": list(names), "mean": b.mean(0), "hdi_low": lo, "hdi_high": hi})

@@ -1,0 +1,181 @@
+"""İki dilli grafikler. Her fonksiyon matplotlib Figure döner."""
+from __future__ import annotations
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
+from mplsoccer import Pitch
+
+from src.futbol.xt import GRID
+
+# Referans palet (dataviz): sıra sabit
+BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
+INK, INK2, MUTED, GRIDLINE = "#0b0b0b", "#52514e", "#898781", "#e1e0d9"
+SURFACE = "#fcfcfb"
+MODEL_COLORS = {"logistic": BLUE, "hgb": ORANGE, "bayes": AQUA}
+DIVERGING = LinearSegmentedColormap.from_list("rb", ["#e34948", "#f0efec", "#2a78d6"])
+
+LABELS = {
+    "tr": {
+        "cal_title": "Kalibrasyon: tahmin edilen ve gerçekleşen başarı",
+        "cal_x": "Tahmin edilen başarı olasılığı", "cal_y": "Gerçekleşen başarı oranı",
+        "ideal": "Mükemmel kalibrasyon",
+        "coef_title": "Pas başarısına etkiler (logit, %90 HDI)", "coef_x": "Standart sapma başına etki (logit)",
+        "ev_title": "Pasın gittiği yere göre ortalama beklenen değer (xT)",
+        "ev_cbar": "Ortalama beklenen değer",
+        "xt_title": "Beklenen tehdit (xT): topun bu bölgede olmasının değeri", "xt_cbar": "xT",
+        "pf_title": "Pasör etkisi: beklenenden ne kadar isabetli (logit, %90 HDI)",
+        "pf_x": "Oyuncu etkisi (logit)",
+        "ff_title": "{player}: başarı olasılığı %{p:.0f}",
+        "ff_team": "Takım arkadaşı", "ff_opp": "Rakip", "ff_area": "Kameranın gördüğü alan",
+        "models": {"logistic": "Lojistik", "hgb": "Gradyan artırma", "bayes": "Bayesçi hiyerarşik"},
+        "features": {
+            "length": "Pas uzunluğu", "length_sq": "Pas uzunluğu²", "x": "Başlangıç x",
+            "end_x": "Bitiş x", "end_y_abs": "Bitişin orta çizgiden uzaklığı",
+            "nearest_opp_line": "Pas çizgisine en yakın rakip", "opp_in_lane": "Pas yolundaki rakip",
+            "n_visible_opp": "Görünür rakip sayısı", "n_visible_team": "Görünür takım arkadaşı",
+            "visible_area": "Görünür alan", "under_pressure": "Baskı altında",
+            "height_low": "Alçak pas", "height_high": "Yüksek pas", "body_head": "Kafa",
+            "body_other": "Diğer vücut bölümü",
+        },
+    },
+    "en": {
+        "cal_title": "Calibration: predicted vs. observed completion",
+        "cal_x": "Predicted completion probability", "cal_y": "Observed completion rate",
+        "ideal": "Perfect calibration",
+        "coef_title": "Effects on pass completion (logit, 90% HDI)", "coef_x": "Effect per SD (logit)",
+        "ev_title": "Mean expected value (xT) by pass destination",
+        "ev_cbar": "Mean expected value",
+        "xt_title": "Expected threat (xT): value of having the ball in each zone", "xt_cbar": "xT",
+        "pf_title": "Passer effect: completion above expectation (logit, 90% HDI)",
+        "pf_x": "Player effect (logit)",
+        "ff_title": "{player}: completion probability {p:.0f}%",
+        "ff_team": "Teammate", "ff_opp": "Opponent", "ff_area": "Visible area",
+        "models": {"logistic": "Logistic", "hgb": "Gradient boosting", "bayes": "Bayesian hierarchical"},
+        "features": {
+            "length": "Pass length", "length_sq": "Pass length²", "x": "Start x", "end_x": "End x",
+            "end_y_abs": "End distance from centre line", "nearest_opp_line": "Nearest opponent to pass line",
+            "opp_in_lane": "Opponents in passing lane", "n_visible_opp": "Visible opponents",
+            "n_visible_team": "Visible teammates", "visible_area": "Visible area",
+            "under_pressure": "Under pressure", "height_low": "Low pass", "height_high": "High pass",
+            "body_head": "Header", "body_other": "Other body part",
+        },
+    },
+}
+
+
+def _style(ax) -> None:
+    ax.set_facecolor(SURFACE)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color("#c3c2b7")
+    ax.tick_params(colors=INK2, labelsize=9)
+    ax.grid(color=GRIDLINE, linewidth=0.6)
+    ax.set_axisbelow(True)
+
+
+def calibration_plot(tables: dict[str, pd.DataFrame], lang: str = "tr"):
+    L = LABELS[lang]
+    fig, ax = plt.subplots(figsize=(6, 5.5), facecolor=SURFACE)
+    _style(ax)
+    ax.plot([0, 1], [0, 1], color=MUTED, lw=1, ls="--", label=L["ideal"])
+    for name, t in tables.items():
+        c = MODEL_COLORS.get(name, BLUE)
+        ax.plot(t.p_mean, t.y_mean, color=c, lw=2, marker="o", ms=6, mec=SURFACE, mew=1.5,
+                label=L["models"].get(name, name))
+    ax.set(xlim=(0, 1), ylim=(0, 1))
+    ax.set_title(L["cal_title"], color=INK, loc="left", fontsize=11)
+    ax.set_xlabel(L["cal_x"], color=INK2)
+    ax.set_ylabel(L["cal_y"], color=INK2)
+    ax.legend(frameon=False, fontsize=9, loc="upper left")
+    fig.tight_layout()
+    return fig
+
+
+def _forest(ax, labels, mean, lo, hi, color):
+    y = np.arange(len(labels))[::-1]
+    ax.hlines(y, lo, hi, color=color, lw=2)
+    ax.plot(mean, y, "o", color=color, ms=7, mec=SURFACE, mew=1.5)
+    ax.axvline(0, color=MUTED, lw=1)
+    ax.set_yticks(y, labels)
+    ax.grid(axis="y", visible=False)
+
+
+def coef_forest(coef: pd.DataFrame, lang: str = "tr"):
+    L = LABELS[lang]
+    t = coef.sort_values("mean")
+    fig, ax = plt.subplots(figsize=(7, 0.35 * len(t) + 1.2), facecolor=SURFACE)
+    _style(ax)
+    labels = [L["features"].get(n, n) for n in t.name]
+    _forest(ax, labels, t["mean"], t.hdi_low, t.hdi_high, BLUE)
+    ax.set_title(L["coef_title"], color=INK, loc="left", fontsize=11)
+    ax.set_xlabel(L["coef_x"], color=INK2)
+    fig.tight_layout()
+    return fig
+
+
+def ev_map(df: pd.DataFrame, grid_shape=GRID, lang: str = "tr"):
+    L = LABELS[lang]
+    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1)
+    fig, ax = pitch.draw(figsize=(8, 5.6))
+    fig.set_facecolor(SURFACE)
+    stat = pitch.bin_statistic(df.end_x, df.end_y, values=df.ev, statistic="mean", bins=grid_shape)
+    v = np.nan_to_num(stat["statistic"])
+    lim = max(abs(v.min()), abs(v.max()), 1e-6)
+    mesh = pitch.heatmap(stat, ax=ax, cmap=DIVERGING, norm=TwoSlopeNorm(0, -lim, lim), edgecolors=SURFACE, lw=0.5)
+    cb = fig.colorbar(mesh, ax=ax, shrink=0.7, pad=0.02)
+    cb.set_label(L["ev_cbar"], color=INK2)
+    ax.set_title(L["ev_title"], color=INK, loc="left", fontsize=11)
+    return fig
+
+
+def passer_forest(table: pd.DataFrame, top: int = 20, lang: str = "tr"):
+    L = LABELS[lang]
+    t = table.sort_values("mean", ascending=False).head(top).iloc[::-1]
+    fig, ax = plt.subplots(figsize=(7, 0.32 * len(t) + 1.3), facecolor=SURFACE)
+    _style(ax)
+    labels = [f"{p} ({tm})" for p, tm in zip(t.player, t.team)]
+    _forest(ax, labels[::-1], t["mean"][::-1], t.hdi_low[::-1], t.hdi_high[::-1], BLUE)
+    ax.set_title(L["pf_title"], color=INK, loc="left", fontsize=11)
+    ax.set_xlabel(L["pf_x"], color=INK2)
+    fig.tight_layout()
+    return fig
+
+
+def freeze_frame_plot(frame: dict, pass_row: pd.Series, p: float, lang: str = "tr"):
+    L = LABELS[lang]
+    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1)
+    fig, ax = pitch.draw(figsize=(8, 5.6))
+    fig.set_facecolor(SURFACE)
+    area = np.asarray(frame.get("visible_area", []), float).reshape(-1, 2)
+    if len(area):
+        ax.fill(area[:, 0], area[:, 1], color=GRIDLINE, alpha=0.6, zorder=1, label=L["ff_area"])
+    ff = frame.get("freeze_frame", [])
+    team = np.array([q["location"] for q in ff if q.get("teammate")], float).reshape(-1, 2)
+    opp = np.array([q["location"] for q in ff if not q.get("teammate")], float).reshape(-1, 2)
+    pitch.scatter(team[:, 0], team[:, 1], ax=ax, s=90, color=BLUE, edgecolors=SURFACE, lw=1.5, zorder=3,
+                  label=L["ff_team"])
+    pitch.scatter(opp[:, 0], opp[:, 1], ax=ax, s=90, color=ORANGE, edgecolors=SURFACE, lw=1.5, zorder=3,
+                  label=L["ff_opp"])
+    pitch.arrows(pass_row.x, pass_row.y, pass_row.end_x, pass_row.end_y, ax=ax, color=INK, width=2,
+                 headwidth=5, headlength=5, zorder=4)
+    ax.set_title(L["ff_title"].format(player=pass_row.player, p=100 * p), color=INK, loc="left", fontsize=11)
+    ax.legend(frameon=False, fontsize=9, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.06))
+    return fig
+
+
+def xt_map(grid: np.ndarray, lang: str = "tr"):
+    L = LABELS[lang]
+    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1)
+    fig, ax = pitch.draw(figsize=(8, 5.6))
+    fig.set_facecolor(SURFACE)
+    stat = pitch.bin_statistic([0], [0], statistic="count", bins=grid.shape)
+    stat["statistic"] = grid.T  # mplsoccer: satırlar y, sütunlar x
+    cmap = LinearSegmentedColormap.from_list("seq", ["#cde2fb", "#2a78d6", "#0d366b"])
+    mesh = pitch.heatmap(stat, ax=ax, cmap=cmap, edgecolors=SURFACE, lw=0.5)
+    cb = fig.colorbar(mesh, ax=ax, shrink=0.7, pad=0.02)
+    cb.set_label(L["xt_cbar"], color=INK2)
+    ax.set_title(L["xt_title"], color=INK, loc="left", fontsize=11)
+    return fig

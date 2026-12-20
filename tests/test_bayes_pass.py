@@ -37,3 +37,13 @@ def test_player_effects_table(synthetic_fit):
     t = player_effects(synthetic_fit, pd.Index([f"p{i}" for i in range(30)]))
     assert list(t.columns) == ["player", "mean", "hdi_low", "hdi_high"] and len(t) == 30
     assert (t.hdi_low <= t["mean"]).all() and (t["mean"] <= t.hdi_high).all()
+
+
+@pytest.mark.slow
+def test_coef_table(synthetic_fit):
+    from src.futbol.bayes_pass import coef_table
+    t = coef_table(synthetic_fit, ["slope"])
+    assert list(t.columns) == ["name", "mean", "hdi_low", "hdi_high"]
+    m = float(synthetic_fit.posterior["beta"].mean())
+    assert t.loc[0, "mean"] == pytest.approx(m)
+    assert t.loc[0, "hdi_low"] < m < t.loc[0, "hdi_high"]
