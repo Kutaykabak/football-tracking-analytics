@@ -138,6 +138,28 @@ def step_bayes() -> None:
     print(out.round(4).to_string())
 
 
+def step_bayes_full() -> None:
+    """Sıralama için son model: tüm paslarla (test değerlendirmesi step_bayes'te kaldı)."""
+    import json
+    import time
+
+    import numpy as np
+    import pandas as pd
+
+    from src.futbol.bayes_pass import diagnostics, fit_hierarchical
+
+    df = pd.read_parquet("data/processed/passes.parquet")
+    all_rows = np.arange(len(df))
+    Z, pl, tm = _bayes_inputs(df, all_rows)
+    t0 = time.time()
+    idata = fit_hierarchical(Z, df["success"].to_numpy(), pl, tm, tune=2000, chains=4)
+    idata.to_netcdf("models/bayes_pass_full.nc")
+    diag = diagnostics(idata)
+    diag.update({"fit_rows": int(len(df)), "tune": 2000, "chains": 4, "minutes": (time.time() - t0) / 60})
+    json.dump(diag, open("models/bayes_full_diag.json", "w"), indent=1)
+    print(diag)
+
+
 def step_value() -> None:
     from pathlib import Path
 
@@ -146,13 +168,13 @@ def step_value() -> None:
     import pandas as pd
 
     from src.futbol.bayes_pass import player_effects, predict_proba
-    from src.futbol.evaluate import oof_hgb, split_by_match
+    from src.futbol.evaluate import oof_hgb
     from src.futbol.value import expected_value, passer_table, realized_value
 
     df = pd.read_parquet("data/processed/passes.parquet")
-    tr, _ = split_by_match(df)
+    tr = np.arange(len(df))  # son model tüm paslarla kuruldu
     Z, pl, tm = _bayes_inputs(df, tr)
-    idata = az.from_netcdf("models/bayes_pass.nc")
+    idata = az.from_netcdf("models/bayes_pass_full.nc")
     grid = np.load("models/xt_grid.npy")
     p = predict_proba(idata, Z, pl, tm)
     p_hgb = oof_hgb(df)  # değer hesabı: kalibrasyonu daha iyi, maç dışı tahmin
@@ -174,7 +196,7 @@ def step_value() -> None:
 
 
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
-         "bayes": step_bayes, "value": step_value}
+         "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value}
 
 
 def main(argv: list[str]) -> None:
