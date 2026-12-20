@@ -138,8 +138,42 @@ def step_bayes() -> None:
     print(out.round(4).to_string())
 
 
+def step_value() -> None:
+    from pathlib import Path
+
+    import arviz as az
+    import numpy as np
+    import pandas as pd
+
+    from src.futbol.bayes_pass import player_effects, predict_proba
+    from src.futbol.evaluate import split_by_match
+    from src.futbol.value import expected_value, passer_table, realized_value
+
+    df = pd.read_parquet("data/processed/passes.parquet")
+    tr, _ = split_by_match(df)
+    Z, pl, tm = _bayes_inputs(df, tr)
+    idata = az.from_netcdf("models/bayes_pass.nc")
+    grid = np.load("models/xt_grid.npy")
+    p = predict_proba(idata, Z, pl, tm)
+    args = (df.x, df.y, df.end_x, df.end_y, grid)
+    vals = pd.DataFrame({"event_id": df.event_id, "match_id": df.match_id, "player": df.player,
+                         "team": df.team, "p_bayes": p, "ev": expected_value(p, *args),
+                         "realized": realized_value(df.success, *args)})
+    vals.to_parquet("models/pass_values.parquet", index=False)
+
+    train = df.iloc[tr]
+    ids = pd.Index(pd.unique(train["player_id"]))
+    names = train.drop_duplicates("player_id").set_index("player_id")["player"]
+    eff = player_effects(idata, ids)
+    eff["player"] = names.reindex(ids).to_numpy()
+    table = passer_table(vals, eff, min_passes=200)
+    Path("reports/tables").mkdir(parents=True, exist_ok=True)
+    table.to_csv("reports/tables/passers.csv", index=False)
+    print(table.head(15).round(3).to_string())
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
-         "bayes": step_bayes}
+         "bayes": step_bayes, "value": step_value}
 
 
 def main(argv: list[str]) -> None:
