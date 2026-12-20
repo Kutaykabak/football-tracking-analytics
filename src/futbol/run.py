@@ -146,7 +146,7 @@ def step_value() -> None:
     import pandas as pd
 
     from src.futbol.bayes_pass import player_effects, predict_proba
-    from src.futbol.evaluate import split_by_match
+    from src.futbol.evaluate import oof_hgb, split_by_match
     from src.futbol.value import expected_value, passer_table, realized_value
 
     df = pd.read_parquet("data/processed/passes.parquet")
@@ -155,9 +155,10 @@ def step_value() -> None:
     idata = az.from_netcdf("models/bayes_pass.nc")
     grid = np.load("models/xt_grid.npy")
     p = predict_proba(idata, Z, pl, tm)
+    p_hgb = oof_hgb(df)  # değer hesabı: kalibrasyonu daha iyi, maç dışı tahmin
     args = (df.x, df.y, df.end_x, df.end_y, grid)
     vals = pd.DataFrame({"event_id": df.event_id, "match_id": df.match_id, "player": df.player,
-                         "team": df.team, "p_bayes": p, "ev": expected_value(p, *args),
+                         "team": df.team, "p_bayes": p, "p_hgb": p_hgb, "ev": expected_value(p_hgb, *args),
                          "realized": realized_value(df.success, *args)})
     vals.to_parquet("models/pass_values.parquet", index=False)
 

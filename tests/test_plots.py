@@ -48,3 +48,12 @@ def test_xt_map_languages():
     g[15, 6] = 0.3
     tr, en = plots.xt_map(g, "tr"), plots.xt_map(g, "en")
     assert isinstance(tr, Figure) and _texts(tr) != _texts(en)
+
+
+def test_heatmaps_draw_pitch_lines_above_cells():
+    g = np.zeros((16, 12))
+    for fig in (plots.xt_map(g, "tr"), plots.ev_map(EV, lang="tr")):
+        ax = fig.axes[0]
+        mesh_z = max(c.get_zorder() for c in ax.collections)
+        line_z = max(l.get_zorder() for l in ax.lines)
+        assert line_z > mesh_z

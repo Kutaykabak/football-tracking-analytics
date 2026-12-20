@@ -79,3 +79,12 @@ def calibration_table(y, p, n_bins: int = 10) -> pd.DataFrame:
     b = np.clip((p * n_bins).astype(int), 0, n_bins - 1)
     t = pd.DataFrame({"bin": b, "p": p, "y": y}).groupby("bin")
     return pd.DataFrame({"p_mean": t["p"].mean(), "y_mean": t["y"].mean(), "n": t.size()}).reset_index(drop=True)
+
+
+def oof_hgb(df: pd.DataFrame, n_splits: int = 5) -> np.ndarray:
+    """Her pas için, o pasın maçını görmemiş bir gradyan artırma modelinin tahmini."""
+    X, y = design_matrix(df), df["success"].to_numpy()
+    p = np.empty(len(df))
+    for tr, te in GroupKFold(n_splits=n_splits).split(X, groups=df["match_id"]):
+        p[te] = fit_hgb(X.iloc[tr], y[tr]).predict_proba(X.iloc[te])[:, 1]
+    return p

@@ -118,7 +118,7 @@ def coef_forest(coef: pd.DataFrame, lang: str = "tr"):
 
 def ev_map(df: pd.DataFrame, grid_shape=GRID, lang: str = "tr"):
     L = LABELS[lang]
-    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1)
+    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1, line_zorder=2)
     fig, ax = pitch.draw(figsize=(8, 5.6))
     fig.set_facecolor(SURFACE)
     stat = pitch.bin_statistic(df.end_x, df.end_y, values=df.ev, statistic="mean", bins=grid_shape)
@@ -146,7 +146,7 @@ def passer_forest(table: pd.DataFrame, top: int = 20, lang: str = "tr"):
 
 def freeze_frame_plot(frame: dict, pass_row: pd.Series, p: float, lang: str = "tr"):
     L = LABELS[lang]
-    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1)
+    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1, line_zorder=2)
     fig, ax = pitch.draw(figsize=(8, 5.6))
     fig.set_facecolor(SURFACE)
     area = np.asarray(frame.get("visible_area", []), float).reshape(-1, 2)
@@ -168,7 +168,7 @@ def freeze_frame_plot(frame: dict, pass_row: pd.Series, p: float, lang: str = "t
 
 def xt_map(grid: np.ndarray, lang: str = "tr"):
     L = LABELS[lang]
-    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1)
+    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1, line_zorder=2)
     fig, ax = pitch.draw(figsize=(8, 5.6))
     fig.set_facecolor(SURFACE)
     stat = pitch.bin_statistic([0], [0], statistic="count", bins=grid.shape)
