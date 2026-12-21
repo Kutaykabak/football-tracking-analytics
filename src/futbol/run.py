@@ -371,10 +371,56 @@ def step_pc_metrica() -> None:
     print(t.round(4).to_string())
 
 
+def step_pc_press() -> None:
+    import json
+
+    import numpy as np
+    import pandas as pd
+
+    from src.futbol.kinematics import add_velocities, goalkeepers
+    from src.futbol.metrica import load_game
+    from src.futbol.pc_press import control_change, metrica_losses
+
+    parts = []
+    for n in (1, 2, 3):
+        tr, ev = load_game(n)
+        tr = add_velocities(tr)
+        keepers = goalkeepers(tr)
+        L = metrica_losses(ev)
+        L["change"] = [control_change(tr, r, keepers) for _, r in L.iterrows()]
+        L.insert(0, "match", n)
+        parts.append(L)
+        print(f"maç {n}: {len(L)} kayıp, 5 sn geri kazanma {L.regained5.mean():.3f}, ölçülemeyen {L.change.isna().sum()}")
+    allL = pd.concat(parts, ignore_index=True)
+    allL.to_parquet("data/processed/metrica_losses.parquet", index=False)
+    ok = allL.dropna(subset=["change"])
+    rng = np.random.default_rng(2026)
+    rows = []
+    for g, d in ok.groupby("regained5"):
+        x = d["change"].to_numpy(float)
+        boots = rng.choice(x, (2000, len(x))).mean(1)
+        rows.append({"regained5": int(g), "n": len(x), "mean_change": x.mean(),
+                     "lo": np.quantile(boots, .025), "hi": np.quantile(boots, .975)})
+    # Duyarlılık: ilk 2 sn içinde geri kazanılanlarda değişim topun kendisi geri geldiği için mekanik olarak artar;
+    # yalnız 2–5 sn arasında geri kazanılanlar.
+    late = ok[(ok.regained5 == 1) & (ok.t_regain > 2.0)]["change"].to_numpy(float)
+    boots = rng.choice(late, (2000, len(late))).mean(1)
+    rows.append({"regained5": "2-5s", "n": len(late), "mean_change": late.mean(),
+                 "lo": np.quantile(boots, .025), "hi": np.quantile(boots, .975)})
+    t = pd.DataFrame(rows)
+    t.to_csv("reports/tables/metrica_press.csv", index=False)
+    ex = ok[(ok.regained5 == 1) & (ok.t_regain > 2.0)].sort_values(["change", "match", "t0_frame"], ascending=[False, True, True]).iloc[0]
+    json.dump({"match": int(ex["match"]), "t0_frame": int(ex["t0_frame"]), "period": int(ex["period"]),
+               "loser": ex["loser"], "change": float(ex["change"])},
+              open("reports/tables/metrica_press_example.json", "w"), indent=1)
+    print(t.round(3).to_string())
+    print("örnek:", ex.to_dict())
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
          "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full,
          "hazard_sens": lambda: step_hazard_full(sensitivity=True), "metrica_download": step_metrica_download,
-         "pc_metrica": step_pc_metrica}
+         "pc_metrica": step_pc_metrica, "pc_press": step_pc_press}
 
 
 def main(argv: list[str]) -> None:
