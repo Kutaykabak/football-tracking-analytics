@@ -68,8 +68,13 @@ def ransac_h(src, dst, thresh: float = 1.0, iters: int = 500, seed: int = SEED):
     return dlt(src[best], dst[best]), best
 
 
+CENTRE_MARGIN_M = 30.0
+
+
 def plausible(H) -> bool:
-    """Sonlu, iyi koşullu; görüntü merkezinde yön korunuyor (Jacobian > 0); saha köşeleri kameranın aynı tarafında."""
+    """Sonlu ve iyi koşullu; görüntü merkezinde yön korunuyor (Jacobian > 0); görüntü merkezi sahanın en fazla 30 m
+    dışına düşüyor; görüntünün alt köşeleri merkezle aynı tarafta (kameranın önünde). Saha köşeleri denetlenmez: ana
+    kamerada yakın köşeler kameranın arka düzlemine düşebiliyor."""
     if H is None:
         return False
     H = np.asarray(H, float)
@@ -78,15 +83,17 @@ def plausible(H) -> bool:
     try:
         if np.linalg.cond(H) > 1e8:
             return False
-        Hinv = np.linalg.inv(H)
     except np.linalg.LinAlgError:
         return False
-    w = H[2] @ [IMG_W / 2, IMG_H / 2, 1.0]
+    centre = np.array([IMG_W / 2, IMG_H / 2, 1.0])
+    w = H[2] @ centre
     if abs(w) < 1e-12 or np.linalg.det(H) / w ** 3 <= 0:
         return False
-    corners = np.array([[-HALF_L, -HALF_W, 1], [HALF_L, -HALF_W, 1], [HALF_L, HALF_W, 1], [-HALF_L, HALF_W, 1]])
-    wc = corners @ Hinv[2]
-    return bool((wc > 0).all() or (wc < 0).all())
+    x, y = (H[:2] @ centre) / w
+    if abs(x) > HALF_L + CENTRE_MARGIN_M or abs(y) > HALF_W + CENTRE_MARGIN_M:
+        return False
+    wb = np.array([[0, IMG_H, 1.0], [IMG_W, IMG_H, 1.0]]) @ H[2]
+    return bool((np.sign(wb) == np.sign(w)).all())
 
 
 def oracle_h(persons_frame: pd.DataFrame) -> np.ndarray | None:

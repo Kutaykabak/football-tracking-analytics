@@ -82,3 +82,18 @@ def test_oracle_h_from_persons():
     H = oracle_h(df)
     assert np.abs(apply_h(H, uv[:5]) - xy[:5]).max() < 1e-6
     assert oracle_h(df.iloc[:3]) is None
+
+
+def test_plausible_accepts_near_corner_behind_camera():
+    # Gerçek bir GSR kahin H'si (valid SNGS-024, kare 1): saha köşelerinin bir kısmı kameranın arka düzleminde
+    H = np.array([[-0.085055755093, 0.001725158464, 356.862003037742],
+                  [0.082807520353, -0.711566231405, 373.36471717337],
+                  [-0.000877666366, -0.015900394931, 1.0]])
+    corners = np.array([[-52.5, -34, 1], [52.5, -34, 1], [52.5, 34, 1], [-52.5, 34, 1]]) @ np.linalg.inv(H)[2]
+    assert not ((corners > 0).all() or (corners < 0).all())
+    assert plausible(H)
+
+
+def test_plausible_rejects_centre_far_off_pitch():
+    far = np.array([[1, 0, 500.0], [0, 1, 0], [0, 0, 1]])
+    assert not plausible(far)
