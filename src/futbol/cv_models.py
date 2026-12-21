@@ -90,12 +90,12 @@ def export_yolo(split: str, kind: str, root: Path = YOLO_ROOT) -> Path:
     return root / f"data_{kind}.yaml"
 
 
-def _train(task: str, data: Path, model: str, epochs: int, imgsz: int, name: str) -> Path:
+def _train(task: str, data: Path, model: str, epochs: int, imgsz: int, name: str, batch: int, patience: int) -> Path:
     from ultralytics import YOLO
 
     for size in [s for s in (1280, 960, 640) if s <= imgsz]:
         try:
-            res = YOLO(model).train(data=str(data), epochs=epochs, imgsz=size, batch=-1, patience=10, seed=SEED,
+            res = YOLO(model).train(data=str(data), epochs=epochs, imgsz=size, batch=batch, patience=patience, seed=SEED,
                                     project="runs", name=f"{name}_{size}", exist_ok=True, workers=2, plots=False)
             best = Path(res.save_dir) / "weights" / "best.pt"
             WEIGHTS.mkdir(parents=True, exist_ok=True)
@@ -109,12 +109,14 @@ def _train(task: str, data: Path, model: str, epochs: int, imgsz: int, name: str
     raise RuntimeError(f"{name}: hiçbir boyut belleğe sığmadı")
 
 
-def train_detector(epochs: int = 40, imgsz: int = 1280, model: str = "yolo11s.pt") -> Path:
-    return _train("detect", YOLO_ROOT / "data_det.yaml", model, epochs, imgsz, "det")
+def train_detector(epochs: int = 25, imgsz: int = 960, model: str = "yolo11s.pt", batch: int = 4,
+                   patience: int = 8) -> Path:
+    return _train("detect", YOLO_ROOT / "data_det.yaml", model, epochs, imgsz, "det", batch, patience)
 
 
-def train_keypoints(epochs: int = 60, imgsz: int = 960, model: str = "yolo11s-pose.pt") -> Path:
-    return _train("pose", YOLO_ROOT / "data_kp.yaml", model, epochs, imgsz, "kp")
+def train_keypoints(epochs: int = 40, imgsz: int = 640, model: str = "yolo11n-pose.pt", batch: int = 8,
+                    patience: int = 10) -> Path:
+    return _train("pose", YOLO_ROOT / "data_kp.yaml", model, epochs, imgsz, "kp", batch, patience)
 
 
 def boxes_to_rows(clip: str, frame: int, xyxy, cls, conf, track_id=None) -> pd.DataFrame:
