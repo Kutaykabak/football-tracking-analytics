@@ -82,3 +82,40 @@ def test_part2_plots_bilingual(name):
     tr, en = CALLS2[name]("tr"), CALLS2[name]("en")
     assert isinstance(tr, Figure) and isinstance(en, Figure)
     assert _texts(tr) != _texts(en)
+
+
+def _metrica_tr(n=60):
+    tr = pd.DataFrame({"period": np.ones(n, int), "time": np.arange(n) * 0.04, "ball_x": 50.0, "ball_y": 34.0,
+                       "H_1_x": 5.0, "H_1_y": 34.0, "H_2_x": 55.0, "H_2_y": 34.0,
+                       "A_1_x": 100.0, "A_1_y": 34.0, "A_2_x": np.linspace(70, 52, n), "A_2_y": 34.0},
+                      index=pd.Index(np.arange(1, n + 1), name="frame"))
+    for c in [c for c in tr.columns if c[:2] in ("H_", "A_")]:
+        tr[c[:-2] + "_v" + c[-1]] = 1.0
+    return tr
+
+
+PCTAB = pd.DataFrame({"model": ["const", "pc_vel", "pc_novel", "pc_window", "novel-vel", "window-novel", "window-vel"],
+                      "log_loss": [0.47, 0.21, 0.25, 0.32, np.nan, np.nan, np.nan],
+                      "brier": [0.15, 0.06, 0.07, 0.1, np.nan, np.nan, np.nan],
+                      "auc": [0.5, 0.96, 0.94, 0.9, np.nan, np.nan, np.nan],
+                      "diff": [np.nan] * 4 + [0.04, 0.06, 0.1], "lo": [np.nan] * 4 + [0.03, 0.05, 0.08],
+                      "hi": [np.nan] * 4 + [0.05, 0.08, 0.12]})
+KEEP = {"H": "H_1", "A": "A_1"}
+LOSS = pd.Series({"period": 1, "t0_frame": 1, "loser": "A", "regained5": 1})
+
+CALLS3 = {
+    "pitch_control_map": lambda lang: plots.pitch_control_map(_metrica_tr(), 1, KEEP, "H", lang),
+    "pc_comparison_plot": lambda lang: plots.pc_comparison_plot(PCTAB, lang),
+    "press_example_plot": lambda lang: plots.press_example_plot(_metrica_tr(), LOSS, KEEP, lang),
+}
+
+
+@pytest.mark.parametrize("name", list(CALLS3))
+def test_part3_plots_bilingual(name):
+    tr, en = CALLS3[name]("tr"), CALLS3[name]("en")
+    assert isinstance(tr, Figure) and isinstance(en, Figure)
+    assert _texts(tr) != _texts(en)
+
+
+def test_feature_labels_cover_pc_end():
+    assert "pc_end" in plots.LABELS["tr"]["features"] and "pc_end" in plots.LABELS["en"]["features"]

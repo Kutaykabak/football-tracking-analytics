@@ -293,3 +293,125 @@ def hazard_baseline_plot(idata, lang: str = "tr"):
     ax.set_ylabel(L["hb_y"], color=INK2)
     fig.tight_layout()
     return fig
+
+
+RED = "#e34948"
+LABELS_PART3 = {
+    "tr": {
+        "pcm_title": "Alan kontrolü: topu önce kim alır? ({mode})", "pcm_vel": "hızlarla", "pcm_novel": "hızsız",
+        "pcm_cbar": "Topa sahip takımın kontrol olasılığı", "pcm_team": "Topa sahip takım", "pcm_opp": "Rakip",
+        "pcc_title_ll": "Pas başarısını açıklama\n(maç dışı log-kayıp; düşük = iyi)",
+        "pcc_title_diff": "Kaybedilen bilgi\n(log-kayıp artışı, %95 aralık)", "pcc_x_ll": "Log-kayıp",
+        "pcc_x_diff": "Log-kayıp artışı",
+        "pcc_models": {"const": "Sabit oran", "pc_vel": "Hızlı", "pc_novel": "Hızsız", "pc_window": "Hızsız + 360 penceresi"},
+        "pcc_diffs": {"novel-vel": "Hızı bilmemek", "window-novel": "Pencere (hızsıza ek)",
+                      "window-vel": "İkisi birden"},
+        "pe_title": "Top kaybından sonra 2 saniye: kaybeden takımın kontrolü",
+        "pe_t0": "Kayıp anı", "pe_t1": "2 sn sonra", "pe_cbar": "Kaybeden takımın kontrol olasılığı",
+        "pe_loser": "Topu kaybeden", "pe_winner": "Topu kazanan",
+    },
+    "en": {
+        "pcm_title": "Pitch control: who gets to the ball first? ({mode})", "pcm_vel": "with velocities",
+        "pcm_novel": "without velocities",
+        "pcm_cbar": "Control probability of the team in possession", "pcm_team": "Team in possession",
+        "pcm_opp": "Opponent",
+        "pcc_title_ll": "Explaining pass completion\n(out-of-match log-loss; lower = better)",
+        "pcc_title_diff": "Information lost\n(increase in log-loss, 95% interval)", "pcc_x_ll": "Log-loss",
+        "pcc_x_diff": "Increase in log-loss",
+        "pcc_models": {"const": "Constant rate", "pc_vel": "With velocities", "pc_novel": "No velocities",
+                       "pc_window": "No velocities + 360 window"},
+        "pcc_diffs": {"novel-vel": "Not knowing velocity", "window-novel": "Window (on top of no velocity)",
+                      "window-vel": "Both together"},
+        "pe_title": "Two seconds after a loss: the losing team's control",
+        "pe_t0": "Moment of the loss", "pe_t1": "2 s later", "pe_cbar": "Losing team's control probability",
+        "pe_loser": "Team that lost the ball", "pe_winner": "Team that won it",
+    },
+}
+for _lang in LABELS:
+    LABELS[_lang].update(LABELS_PART3[_lang])
+LABELS["tr"]["features"]["pc_end"] = "Bitiş noktasında alan kontrolü"
+LABELS["en"]["features"]["pc_end"] = "Pitch control at the end point"
+
+
+def _pc_panel(ax, tr, frame, team, keepers, velocities, pitch):
+    from src.futbol.pc_press import scene, scene_control
+    from src.futbol.pitch_control import pitch_grid
+
+    sc = scene(tr, frame, team, keepers)
+    nx, ny = 50, 32
+    z = scene_control(sc, pitch_grid(nx, ny), velocities).reshape(ny, nx)
+    xs, ys = np.linspace(0, 105, nx + 1), np.linspace(0, 68, ny + 1)
+    mesh = ax.pcolormesh(xs, ys, z, cmap=DIVERGING, vmin=0, vmax=1, alpha=0.75, zorder=1)
+    pitch.draw(ax=ax)
+    for xy, v, col in ((sc["att_xy"], sc["att_v"], BLUE), (sc["def_xy"], sc["def_v"], RED)):
+        ax.scatter(xy[:, 0], xy[:, 1], s=60, color=col, edgecolors=SURFACE, linewidths=1.5, zorder=4)
+        if velocities:
+            ax.quiver(xy[:, 0], xy[:, 1], v[:, 0], v[:, 1], color=col, angles="xy", scale_units="xy", scale=1,
+                      width=0.003, zorder=3)
+    if np.isfinite(sc["ball"]).all():
+        ax.scatter(*sc["ball"], s=30, color=INK, edgecolors=SURFACE, linewidths=1, zorder=5)
+    return mesh
+
+
+def _custom_pitch():
+    return Pitch(pitch_type="custom", pitch_length=105, pitch_width=68, line_color=INK2, linewidth=1,
+                 line_zorder=2, pitch_color=SURFACE)
+
+
+def pitch_control_map(tr: pd.DataFrame, frame: int, keepers: dict, team: str, lang: str = "tr",
+                      velocities: bool = True):
+    L = LABELS[lang]
+    fig, ax = plt.subplots(figsize=(8, 5.6), facecolor=SURFACE)
+    mesh = _pc_panel(ax, tr, frame, team, keepers, velocities, _custom_pitch())
+    ax.set_title(L["pcm_title"].format(mode=L["pcm_vel"] if velocities else L["pcm_novel"]), color=INK, loc="left",
+                 fontsize=11)
+    cb = fig.colorbar(mesh, ax=ax, orientation="horizontal", fraction=0.05, pad=0.1)
+    cb.set_label(L["pcm_cbar"], color=INK2)
+    ax.scatter([], [], color=BLUE, s=40, label=L["pcm_team"])
+    ax.scatter([], [], color=RED, s=40, label=L["pcm_opp"])
+    ax.legend(frameon=False, fontsize=9, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=2)
+    fig.tight_layout()
+    return fig
+
+
+def pc_comparison_plot(table: pd.DataFrame, lang: str = "tr"):
+    L = LABELS[lang]
+    t = table.set_index("model")
+    models = ["const", "pc_vel", "pc_novel", "pc_window"]
+    diffs = ["novel-vel", "window-novel", "window-vel"]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 3.6), facecolor=SURFACE, gridspec_kw={"width_ratios": [1, 1]})
+    for ax in (a1, a2):
+        _style(ax)
+        ax.grid(axis="y", visible=False)
+    y = np.arange(len(models))[::-1]
+    a1.barh(y, t.loc[models, "log_loss"], color=[MUTED, BLUE, BLUE, BLUE], height=0.6)
+    for yy, v in zip(y, t.loc[models, "log_loss"]):
+        a1.text(v + 0.005, yy, f"{v:.3f}", va="center", fontsize=9, color=INK2)
+    a1.set_yticks(y, [L["pcc_models"][m] for m in models])
+    a1.set_title(L["pcc_title_ll"], color=INK, loc="left", fontsize=10)
+    a1.set_xlabel(L["pcc_x_ll"], color=INK2)
+    _forest(a2, [L["pcc_diffs"][d] for d in diffs], t.loc[diffs, "diff"], t.loc[diffs, "lo"], t.loc[diffs, "hi"],
+            ORANGE)
+    a2.set_title(L["pcc_title_diff"], color=INK, loc="left", fontsize=10)
+    a2.set_xlabel(L["pcc_x_diff"], color=INK2)
+    fig.tight_layout()
+    return fig
+
+
+def press_example_plot(tr: pd.DataFrame, loss_row, keepers: dict, lang: str = "tr", seconds: float = 2.0):
+    L = LABELS[lang]
+    t0 = int(loss_row["t0_frame"])
+    t1 = t0 + int(round(seconds * 25))
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), facecolor=SURFACE)
+    pitch = _custom_pitch()
+    mesh = None
+    for ax, fr, key in zip(axes, (t0, t1), ("pe_t0", "pe_t1")):
+        mesh = _pc_panel(ax, tr, fr, loss_row["loser"], keepers, True, pitch)
+        ax.set_title(L[key], color=INK2, loc="left", fontsize=10)
+    fig.suptitle(L["pe_title"], color=INK, x=0.01, ha="left", fontsize=11)
+    axes[1].scatter([], [], color=BLUE, s=40, label=L["pe_loser"])
+    axes[1].scatter([], [], color=RED, s=40, label=L["pe_winner"])
+    axes[1].legend(frameon=False, fontsize=9, loc="lower right", bbox_to_anchor=(1, 1.0), ncol=2)
+    cb = fig.colorbar(mesh, ax=axes, orientation="horizontal", fraction=0.05, pad=0.05)
+    cb.set_label(L["pe_cbar"], color=INK2)
+    return fig

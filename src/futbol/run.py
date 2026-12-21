@@ -83,7 +83,7 @@ def step_baselines() -> None:
                      "log_loss_nopc": metrics(out.y, nopc[k])["log_loss"], **b})
     pc = pd.DataFrame(rows)
     pc.to_csv("models/baselines_pc.csv", index=False)
-    print("pc'li − pc'siz (test log-kayıp):")
+    print("pc'li - pc'siz (test log-kayip):")
     print(pc.round(4).to_string())
 
 
