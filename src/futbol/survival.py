@@ -49,7 +49,7 @@ def person_period(df: pd.DataFrame, horizon: float = HORIZON) -> pd.DataFrame:
     return out
 
 
-HAZARD_FEATURES = ["x", "y_abs", "own_near", "opp_near", "score_diff", "minute"]
+HAZARD_FEATURES = ["x", "y_abs", "own_near", "opp_near", "score_diff", "minute", "pc_near"]
 SEED = 2026
 
 
@@ -57,7 +57,7 @@ def hazard_design(df: pd.DataFrame) -> pd.DataFrame:
     X = pd.DataFrame(index=df.index)
     X["x"] = df["x"].astype(float)
     X["y_abs"] = (df["y"].astype(float) - 40.0).abs()
-    for c in ["own_near", "opp_near", "score_diff", "minute"]:
+    for c in ["own_near", "opp_near", "score_diff", "minute", "pc_near"]:
         X[c] = df[c].astype(float)
     return X[HAZARD_FEATURES]
 

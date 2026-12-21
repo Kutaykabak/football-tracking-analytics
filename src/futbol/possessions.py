@@ -19,7 +19,7 @@ _INTERCEPT_OK = {"Won", "Success In Play"}
 _KEEPER_OK = {("Collected", "Success"), ("Keeper Sweeper", "Claim")}
 
 COLUMNS = ["match_id", "team", "opponent", "period", "minute", "t0", "x", "y", "score_diff", "T", "event",
-           "censor", "restart_by", "own_near", "opp_near", "has_frame", "counterpress"]
+           "censor", "restart_by", "own_near", "opp_near", "pc_near", "has_frame", "counterpress"]
 
 
 def event_seconds(e: dict) -> float:
@@ -82,6 +82,17 @@ def _near_counts(frame: dict, ball) -> tuple[int, int]:
     return own, opp
 
 
+def _pc_near(frame: dict, ball) -> float:
+    """Kaybeden takımın (çerçevede teammate=False) topun NEAR yarda çevresindeki ortalama hızsız alan kontrolü."""
+    from src.futbol.geometry import frame_control
+    from src.futbol.pitch_control import disk_points
+
+    if not np.isfinite(np.asarray(ball, float)).all():
+        return float("nan")
+    pts = disk_points(np.asarray(ball, float), radius=NEAR, step=3.0)
+    return float(frame_control(frame, ball, pts, attackers_are_teammates=False, offside=False).mean())
+
+
 def _outcome(ctrl: list[tuple[dict, str]], i: int, loser: str, winner: str,
              t0: float) -> tuple[float, int, str, str | None]:
     """ctrl[i] kaybın olduğu kontrol olayı. (T, olay, sansür nedeni, duran topu kullanan taraf)."""
@@ -122,13 +133,14 @@ def find_losses(events: list[dict], frames: list[dict] | None, match_id: int) ->
         loc = first.get("location") or [np.nan, np.nan]
         frame = frame_by.get(first["id"])
         own_near, opp_near = _near_counts(frame, loc) if frame else (0, 0)
+        pc_near = _pc_near(frame, loc) if frame else np.nan
         cp = any(e["team"]["name"] == loser and e["period"] == period
                  and t0 <= event_seconds(e) <= t0 + COUNTERPRESS_WINDOW for e in pressures)
         rows.append({
             "match_id": match_id, "team": loser, "opponent": winner, "period": period, "minute": first["minute"],
             "t0": t0, "x": 120.0 - loc[0], "y": 80.0 - loc[1], "score_diff": _score_diff(goals, loser, period, t0),
             "T": max(T, 0.0), "event": event, "censor": censor, "restart_by": restart_by,
-            "own_near": own_near, "opp_near": opp_near,
+            "own_near": own_near, "opp_near": opp_near, "pc_near": pc_near,
             "has_frame": frame is not None, "counterpress": cp,
         })
     return pd.DataFrame(rows, columns=COLUMNS)

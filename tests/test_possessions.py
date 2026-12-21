@@ -207,3 +207,23 @@ def test_location_flipped_to_losing_team_and_near_counts():
     a = _row(df, "A")
     assert (a.x, a.y) == (90.0, 60.0) and a.own_near == 1 and a.opp_near == 1 and a.has_frame
     assert not _row(df, "B").has_frame
+
+
+def _frame_b1(players):
+    return [{"event_uuid": "b1", "visible_area": [0, 0, 120, 0, 120, 80, 0, 80], "freeze_frame": [
+        {"teammate": t, "actor": a, "keeper": False, "location": list(loc)} for t, a, loc in players]}]
+
+
+def test_pc_near_loser_crowding():
+    # çerçeve topu kazanan B'nin olayına ait: teammate=False = kaybeden A
+    crowd = _frame_b1([(True, True, (30, 20)), (False, False, (32, 22)), (False, False, (28, 18)),
+                       (False, False, (33, 17)), (True, False, (60, 60))])
+    alone = _frame_b1([(True, True, (30, 20)), (True, False, (32, 22)), (True, False, (28, 18)),
+                       (False, False, (33, 17)), (False, False, (60, 60))])
+    assert _row(find_losses(EVENTS_REGAIN, crowd, 1), "A").pc_near > 0.5
+    assert _row(find_losses(EVENTS_REGAIN, alone, 1), "A").pc_near < 0.5
+
+
+def test_pc_near_nan_without_frame():
+    import math
+    assert math.isnan(_row(find_losses(EVENTS_REGAIN, None, 1), "A").pc_near)

@@ -86,3 +86,11 @@ def test_predict_hazard_unseen_team_zero_effect(synthetic_hazard):
     h = predict_hazard(idata, np.zeros((1, X.shape[1])), np.array([0]), np.array([-1]), np.array([-1]))
     g0 = idata["posterior"]["gamma"].values[..., 0].ravel()
     assert h[0] == pytest.approx(np.mean(1 / (1 + np.exp(-g0))), abs=0.02)
+
+
+def test_hazard_design_has_pc_near():
+    from src.futbol.survival import HAZARD_FEATURES, hazard_design
+    df = pd.DataFrame({"x": [10.0], "y": [50.0], "own_near": [1], "opp_near": [2], "score_diff": [0], "minute": [30],
+                       "pc_near": [0.4]})
+    X = hazard_design(df)
+    assert HAZARD_FEATURES[-1] == "pc_near" and X.loc[0, "pc_near"] == 0.4 and X.loc[0, "y_abs"] == 10.0
