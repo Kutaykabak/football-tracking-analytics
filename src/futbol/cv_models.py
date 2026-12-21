@@ -80,7 +80,10 @@ def export_yolo(split: str, kind: str, root: Path = YOLO_ROOT) -> Path:
             rows = [kp_label_line(kp)] if kp[:, 2].any() else []
         lab.write_text("\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
         n += 1
-    yaml = [f"path: {base.resolve().as_posix()}", "train: images/train", "val: images/valid"]
+    if split == "valid":  # her epoch'taki doğrulama için karelerin üçte biri (tam valid seçimlerde kullanılıyor)
+        sub = sorted((base / "images" / "valid").glob("*.jpg"))[::3]
+        (base / "valid_sub.txt").write_text("\n".join(x.resolve().as_posix() for x in sub) + "\n", encoding="utf-8")
+    yaml = [f"path: {base.resolve().as_posix()}", "train: images/train", "val: valid_sub.txt"]
     if kind == "det":
         yaml += ["names:"] + [f"  {i}: {c}" for i, c in enumerate(DET_CLASSES)]
     else:
@@ -109,7 +112,7 @@ def _train(task: str, data: Path, model: str, epochs: int, imgsz: int, name: str
     raise RuntimeError(f"{name}: hiçbir boyut belleğe sığmadı")
 
 
-def train_detector(epochs: int = 25, imgsz: int = 960, model: str = "yolo11s.pt", batch: int = 4,
+def train_detector(epochs: int = 25, imgsz: int = 960, model: str = "yolo11n.pt", batch: int = 4,
                    patience: int = 8) -> Path:
     return _train("detect", YOLO_ROOT / "data_det.yaml", model, epochs, imgsz, "det", batch, patience)
 
