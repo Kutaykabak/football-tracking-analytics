@@ -479,12 +479,112 @@ def step_cv_infer() -> None:
         print(f"{split}: {(time.time() - t0) / 60:.1f} dk", flush=True)
 
 
+def _cv_load(split):
+    import pandas as pd
+
+    from src.futbol.gsr import sample_frames
+
+    gt = pd.read_parquet(f"data/processed/gsr_{split}_persons.parquet")
+    gt = gt[gt.frame.isin(sample_frames(split))].reset_index(drop=True)
+    dets = {n: pd.read_parquet(f"data/processed/cv_{split}_{n}_dets.parquet") for n in ("coco", "ft", "ft_track")}
+    kp = pd.read_parquet(f"data/processed/cv_{split}_kp.parquet")
+    return gt, dets, kp
+
+
+def _gt_as_pred(gt):
+    g = gt[gt.role.isin(["player", "goalkeeper"])].copy()
+    g["cls"], g["conf"], g["track_id"] = (g.role == "goalkeeper").astype(int), 1.0, -1
+    return g[["clip", "frame", "x", "y", "w", "h", "cls", "conf", "track_id", "foot_u", "foot_v"]].reset_index(drop=True)
+
+
+def step_cv_eval() -> None:
+    """valid: dedektör ve anahtar nokta eşikleri, yumuşatma seçimi. test: senaryolar A, B, C (+ COCO) bir kez."""
+    import json
+    from pathlib import Path
+
+    import numpy as np
+    import pandas as pd
+
+    from src.futbol.cv_eval import (assign_teams, build_h, errors_table, project, select_conf_det, smooth_tracks,
+                                    summary)
+    from src.futbol.gsr import RAW
+
+    def players(d, thr):
+        return d[d.cls.isin([0, 1]) & (d.conf >= thr)].reset_index(drop=True)
+
+    def med(err):
+        m = err[err.matched]
+        return float(np.median(np.hypot(m.e_along, m.e_depth))) if len(m) else np.nan
+
+    # --- valid: seçimler
+    gt, dets, kp = _cv_load("valid")
+    thr_ft, tab_ft = select_conf_det(gt, dets["ft"][dets["ft"].cls.isin([0, 1])])
+    thr_coco, tab_coco = select_conf_det(gt, dets["coco"])
+    print("dedektör eşiği ft", thr_ft, "coco", thr_coco, flush=True)
+    kp_rows = []
+    for c in np.round(np.arange(0.3, 0.91, 0.1), 1):
+        err, fr = errors_table(gt, players(dets["ft"], thr_ft), build_h("own", kp, c), "B")
+        kp_rows.append({"conf_min": float(c), "median_error": med(err), "calib_fail": float(1 - fr.calib_ok.mean()),
+                        "miss": float(1 - err.matched.mean())})
+    kp_tab = pd.DataFrame(kp_rows)
+    ok = kp_tab[kp_tab.calib_fail <= kp_tab.calib_fail.min() + 0.05]
+    kp_thr = float(ok.loc[ok.median_error.idxmin(), "conf_min"])
+    print(kp_tab.round(3).to_string(), flush=True)
+    print("anahtar nokta eşiği", kp_thr, flush=True)
+    H_own = build_h("own", kp, kp_thr)
+    tr = project(players(dets["ft_track"], thr_ft), H_own)
+    e_raw, _ = errors_table(gt, tr, H_own, "B")
+    e_sm, _ = errors_table(gt, smooth_tracks(tr), H_own, "B")
+    smooth = med(e_sm) < med(e_raw)
+    print(f"yumuşatma: ham {med(e_raw):.3f} m, yumuşatılmış {med(e_sm):.3f} m -> {smooth}", flush=True)
+    sel = {"thr_ft": thr_ft, "thr_coco": thr_coco, "kp_conf_min": kp_thr, "smooth": bool(smooth),
+           "median_track_raw": med(e_raw), "median_track_smooth": med(e_sm), "kp_table": kp_rows,
+           "det_table_ft": tab_ft.to_dict("records"), "det_table_coco": tab_coco.to_dict("records")}
+    Path("reports/tables").mkdir(parents=True, exist_ok=True)
+    json.dump(sel, open("reports/tables/cv_selection.json", "w"), indent=1)
+
+    # --- test: tek ölçüm
+    gt, dets, kp = _cv_load("test")
+    H_or, H_own = build_h("oracle", gt), build_h("own", kp, kp_thr)
+    img = lambda c, f: RAW / "test" / c / f"{f:06d}.jpg"  # noqa: E731
+    ft = players(dets["ft_track"] if smooth else dets["ft"], thr_ft)
+    coco = dets["coco"][dets["coco"].conf >= thr_coco].reset_index(drop=True)
+    team_ft, team_coco = assign_teams(ft, gt, img), assign_teams(coco, gt, img)
+    runs = {"A": (ft, H_or, team_ft), "B": (ft, H_own, team_ft), "C": (_gt_as_pred(gt), H_own, None),
+            "A_coco": (coco, H_or, team_coco), "B_coco": (coco, H_own, team_coco)}
+    errs, frames = [], []
+    for sc, (pred, H, team) in runs.items():
+        pr = project(pred, H)
+        if smooth and sc in ("A", "B"):
+            pr = smooth_tracks(pr)
+        e, f = errors_table(gt, pr, H, sc, team=team)
+        errs.append(e)
+        frames.append(f)
+        e.to_parquet(f"data/processed/cv_errors_{sc}.parquet", index=False)
+        f.to_parquet(f"data/processed/cv_frames_{sc}.parquet", index=False)
+        print(sc, f"medyan {med(e):.3f} m, kaçırma {1 - e.matched.mean():.3f}", flush=True)
+    err, fr = pd.concat(errs, ignore_index=True), pd.concat(frames, ignore_index=True)
+    summ = summary(err, fr)
+    summ.to_csv("reports/tables/cv_summary.csv", index=False)
+    by_depth = []
+    for b, eb in err.groupby("depth_bin"):
+        s = summary(eb, fr, n_boot=500)
+        s = s[s.metric.isin(["median_error_m", "mean_error_m", "miss_rate"])].assign(depth_bin=int(b))
+        for sc, es in eb.groupby("scenario"):
+            m = es[es.matched]
+            s.loc[s.scenario == sc, "depth_bias_m"] = float(m.e_depth.mean()) if len(m) else np.nan
+            s.loc[s.scenario == sc, "n_gt"] = len(es)
+        by_depth.append(s)
+    pd.concat(by_depth, ignore_index=True).to_csv("reports/tables/cv_error_by_depth.csv", index=False)
+    print(summ.pivot(index="metric", columns="scenario", values="value").round(3).to_string())
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
          "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full,
          "hazard_sens": lambda: step_hazard_full(sensitivity=True), "metrica_download": step_metrica_download,
          "pc_metrica": step_pc_metrica, "pc_press": step_pc_press, "gsr_download": step_gsr_download,
          "cv_export": step_cv_export, "cv_train_det": step_cv_train_det, "cv_train_kp": step_cv_train_kp,
-         "cv_infer": step_cv_infer}
+         "cv_infer": step_cv_infer, "cv_eval": step_cv_eval}
 
 
 def main(argv: list[str]) -> None:
