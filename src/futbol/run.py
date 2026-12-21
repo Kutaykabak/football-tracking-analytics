@@ -315,9 +315,20 @@ def step_hazard_full(sensitivity: bool = False) -> None:
     print(t.head(10).round(3).to_string())
 
 
+def step_metrica_download() -> None:
+    from src.futbol.metrica import download, load_game
+
+    download()
+    for n in (1, 2):
+        tr, ev = load_game(n)
+        print(f"maç {n}: {len(tr)} kare, devreler {sorted(tr.period.unique())}, "
+              f"{sum(c.endswith('_x') for c in tr.columns) - 1} oyuncu sütunu, top NaN {tr.ball_x.isna().mean():.3f}")
+        print(ev.groupby(["type"]).size().to_string())
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
          "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full,
-         "hazard_sens": lambda: step_hazard_full(sensitivity=True)}
+         "hazard_sens": lambda: step_hazard_full(sensitivity=True), "metrica_download": step_metrica_download}
 
 
 def main(argv: list[str]) -> None:
