@@ -108,3 +108,26 @@ def test_summary_bootstrap_by_clip():
     r = s.loc[("B", "mean_error_m")]
     assert r.value == pytest.approx(2.0) and 1.0 <= r.lo <= r.value <= r.hi <= 3.0
     assert s.loc[("B", "miss_rate")].value == 0.0
+
+
+def test_select_conf_det_prefers_f1():
+    from src.futbol.cv_eval import select_conf_det
+    gt = _gt(1, [("player", "left", 0, 0), ("player", "left", 30, 0)])
+    dets = pd.concat([_pred(1, [(0, 0), (30, 0), (60, 0)])], ignore_index=True)
+    dets["conf"] = [0.9, 0.6, 0.2]
+    thr, table = select_conf_det(gt, dets, grid=(0.1, 0.5, 0.7))
+    assert thr == 0.5
+    assert table.set_index("thr").loc[0.7, "f1"] < table.set_index("thr").loc[0.5, "f1"]
+
+
+def test_build_h_own_uses_tracker():
+    from src.futbol.cv_eval import build_h
+    from src.futbol.homography import KP_XY, apply_h
+    Hinv = np.array([[10.0, 0, 960], [0, 10.0, 540], [0, 0, 1]])  # saha → görüntü
+    img = apply_h(Hinv, KP_XY)
+    rows = [{"clip": "c", "frame": 1, "k": k, "u": u, "v": v, "conf": 0.9} for k, (u, v) in enumerate(img)]
+    rows += [{"clip": "c", "frame": 6, "k": k, "u": 0.0, "v": 0.0, "conf": 0.0} for k in range(24)]
+    rows += [{"clip": "c", "frame": 101, "k": k, "u": 0.0, "v": 0.0, "conf": 0.0} for k in range(24)]
+    H = build_h("own", pd.DataFrame(rows), conf_min=0.5)
+    assert H[("c", 1)] is not None and H[("c", 6)] is H[("c", 1)] and H[("c", 101)] is None
+    assert np.abs(apply_h(H[("c", 1)], img[:3]) - KP_XY[:3]).max() < 1e-6

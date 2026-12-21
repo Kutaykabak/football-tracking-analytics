@@ -462,11 +462,29 @@ def step_cv_train_kp() -> None:
     train_keypoints()
 
 
+def step_cv_infer() -> None:
+    """valid ve test: COCO hazır model, ince ayarlı dedektör (izlemesiz ve ByteTrack'li), anahtar nokta modeli."""
+    import time
+
+    from src.futbol.cv_models import WEIGHTS, _imgsz, run_detections, run_keypoints
+
+    det, kp = WEIGHTS / "det.pt", WEIGHTS / "kp.pt"
+    sz_det, sz_kp = _imgsz(det, 1280), _imgsz(kp, 960)
+    for split in ("valid", "test"):
+        t0 = time.time()
+        run_detections(split, "coco", "yolo11s.pt", classes=[0], imgsz=sz_det)
+        run_detections(split, "ft", det, imgsz=sz_det)
+        run_detections(split, "ft_track", det, tracker=True, imgsz=sz_det)
+        run_keypoints(split, kp, imgsz=sz_kp)
+        print(f"{split}: {(time.time() - t0) / 60:.1f} dk", flush=True)
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
          "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full,
          "hazard_sens": lambda: step_hazard_full(sensitivity=True), "metrica_download": step_metrica_download,
          "pc_metrica": step_pc_metrica, "pc_press": step_pc_press, "gsr_download": step_gsr_download,
-         "cv_export": step_cv_export, "cv_train_det": step_cv_train_det, "cv_train_kp": step_cv_train_kp}
+         "cv_export": step_cv_export, "cv_train_det": step_cv_train_det, "cv_train_kp": step_cv_train_kp,
+         "cv_infer": step_cv_infer}
 
 
 def main(argv: list[str]) -> None:

@@ -125,3 +125,61 @@ def boxes_to_rows(clip: str, frame: int, xyxy, cls, conf, track_id=None) -> pd.D
         "h": xyxy[:, 3] - xyxy[:, 1], "cls": np.asarray(cls, int), "conf": np.asarray(conf, float), "track_id": tid,
         "foot_u": (xyxy[:, 0] + xyxy[:, 2]) / 2, "foot_v": xyxy[:, 3],
     })
+
+
+def _clip_images(split: str) -> dict[str, list[Path]]:
+    return {d.name: sorted(d.glob("*.jpg")) for d in sorted((RAW / split).iterdir()) if d.is_dir()}
+
+
+def _imgsz(weights, default: int) -> int:
+    from ultralytics import YOLO
+
+    try:
+        return int(YOLO(str(weights)).ckpt.get("train_args", {}).get("imgsz", default))
+    except Exception:
+        return default
+
+
+def run_detections(split: str, name: str, weights, classes=None, tracker: bool = False, imgsz: int = 1280) -> Path:
+    """Klip klip, kare sırasıyla tespit (güven ≥ 0,05); `tracker` ise ByteTrack (varsayılan ayarlar) ile iz kimliği.
+    COCO modelinde yalnız `person` (sınıf 0) alınır ve oyuncu sayılır."""
+    from ultralytics import YOLO
+
+    out = []
+    for clip, paths in _clip_images(split).items():
+        model = YOLO(str(weights))  # her klipte yeni model: izleyici sıfırlanır
+        for path in paths:
+            kw = dict(conf=0.05, imgsz=imgsz, verbose=False, classes=classes)
+            r = (model.track(str(path), persist=True, tracker="bytetrack.yaml", **kw) if tracker
+                 else model.predict(str(path), **kw))[0]
+            b = r.boxes
+            tid = b.id.cpu().numpy() if tracker and b.id is not None else None
+            out.append(boxes_to_rows(clip, int(path.stem), b.xyxy.cpu().numpy(), b.cls.cpu().numpy(),
+                                     b.conf.cpu().numpy(), tid))
+    df = pd.concat(out, ignore_index=True)
+    dest = PROCESSED / f"cv_{split}_{name}_dets.parquet"
+    df.to_parquet(dest, index=False)
+    print(f"{split}/{name}: {len(df)} tespit, {sum(len(p) for p in _clip_images(split).values())} kare", flush=True)
+    return dest
+
+
+def run_keypoints(split: str, weights, imgsz: int = 960) -> Path:
+    """Her karede en güvenilir 'pitch' örneğinin 24 noktası (`clip, frame, k, u, v, conf`); örnek yoksa güven 0."""
+    from ultralytics import YOLO
+
+    model, rows = YOLO(str(weights)), []
+    for clip, paths in _clip_images(split).items():
+        for path in paths:
+            r = model.predict(str(path), conf=0.05, imgsz=imgsz, verbose=False)[0]
+            xy, cf = np.zeros((len(KEYPOINTS), 2)), np.zeros(len(KEYPOINTS))
+            if r.keypoints is not None and len(r.boxes):
+                best = int(r.boxes.conf.cpu().numpy().argmax())
+                xy = r.keypoints.xy.cpu().numpy()[best]
+                cf = r.keypoints.conf.cpu().numpy()[best] if r.keypoints.conf is not None else np.ones(len(xy))
+            rows += [{"clip": clip, "frame": int(path.stem), "k": k, "u": float(xy[k, 0]), "v": float(xy[k, 1]),
+                      "conf": float(cf[k])} for k in range(len(KEYPOINTS))]
+    df = pd.DataFrame(rows)
+    dest = PROCESSED / f"cv_{split}_kp.parquet"
+    df.to_parquet(dest, index=False)
+    print(f"{split}/kp: {df[['clip', 'frame']].drop_duplicates().shape[0]} kare", flush=True)
+    return dest

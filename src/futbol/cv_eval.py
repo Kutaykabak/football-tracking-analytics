@@ -164,3 +164,72 @@ def summary(err: pd.DataFrame, frames: pd.DataFrame, n_boot: int = 2000, seed: i
             lo, hi = np.nanquantile(bdf[k], [0.025, 0.975]) if bdf[k].notna().any() else (np.nan, np.nan)
             out.append({"scenario": sc, "metric": k, "value": v, "lo": lo, "hi": hi})
     return pd.DataFrame(out)
+
+
+def select_conf_det(gt: pd.DataFrame, dets: pd.DataFrame, grid=tuple(np.round(np.arange(0.1, 0.701, 0.05), 2))):
+    """Güven eşiği: oyuncu + kaleci GT'sine karşı (IoU ≥ 0,5) F1'i en yüksek olan. (eşik, tablo)."""
+    players = gt[gt.role.isin(EVAL_ROLES)]
+    gt_by = dict(tuple(players.groupby(["clip", "frame"])))
+    rows = []
+    for thr in grid:
+        p = dets[dets.conf >= thr]
+        p_by = dict(tuple(p.groupby(["clip", "frame"])))
+        tp = 0
+        for key, g in gt_by.items():
+            q = p_by.get(key)
+            if q is not None:
+                tp += len(match_frame(q[["x", "y", "w", "h"]].to_numpy(), g[["x", "y", "w", "h"]].to_numpy()))
+        n_pred = sum(len(q) for k, q in p_by.items() if k in gt_by)
+        prec = tp / n_pred if n_pred else 0.0
+        rec = tp / len(players) if len(players) else 0.0
+        f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
+        rows.append({"thr": float(thr), "precision": prec, "recall": rec, "f1": f1})
+    table = pd.DataFrame(rows)
+    return float(table.loc[table.f1.idxmax(), "thr"]), table
+
+
+def build_h(mode: str, data: pd.DataFrame, conf_min: float = 0.5, max_gap: int = 50) -> dict:
+    """(clip, frame) → H. mode "oracle": `data` = GT kişiler; "own": `data` = anahtar nokta tablosu
+    (`clip, frame, k, u, v, conf`), klip içinde son geçerli H en fazla `max_gap` kare taşınır."""
+    from src.futbol.homography import HTracker, oracle_h, own_h
+
+    out = {}
+    if mode == "oracle":
+        for key, g in data.groupby(["clip", "frame"]):
+            out[key] = oracle_h(g)
+        return out
+    for clip, g in data.groupby("clip"):
+        tracker = HTracker(max_gap)
+        for frame, f in g.sort_values(["frame", "k"]).groupby("frame"):
+            kp = np.zeros((24, 3))
+            conf = np.zeros(24)
+            kp[f.k.to_numpy(), 0], kp[f.k.to_numpy(), 1] = f.u.to_numpy(), f.v.to_numpy()
+            conf[f.k.to_numpy()] = f.conf.to_numpy()
+            out[(clip, int(frame))] = tracker.update(int(frame), own_h(kp, conf, conf_min))
+    return out
+
+
+def assign_teams(dets: pd.DataFrame, gt: pd.DataFrame, image_path) -> pd.Series:
+    """`player` sınıfı tespitlere klip başına forma rengi kümesi; küme adları GT'ye çoğunlukla eşlenir.
+    `image_path(clip, frame) -> Path`. Diğer sınıflar ve atanamayanlar None."""
+    from PIL import Image
+
+    from src.futbol.teams import cluster_teams, map_to_gt, torso_colour
+
+    team = pd.Series([None] * len(dets), index=dets.index, dtype=object)
+    players = gt[gt.role == "player"]
+    gt_by = dict(tuple(players.groupby(["clip", "frame"])))
+    for clip, d in dets[dets.cls == 0].groupby("clip"):
+        feats, gt_team = [], []
+        for frame, f in d.groupby("frame"):
+            img = np.asarray(Image.open(image_path(clip, frame)).convert("RGB"))
+            g = gt_by.get((clip, frame))
+            m = dict(match_frame(f[["x", "y", "w", "h"]].to_numpy(), g[["x", "y", "w", "h"]].to_numpy())) \
+                if g is not None else {}
+            for i, r in enumerate(f.itertuples()):
+                feats.append((r.Index, torso_colour(img, (r.x, r.y, r.w, r.h))))
+                gt_team.append(g.iloc[m[i]].team if i in m else None)
+        cl = cluster_teams([f for _, f in feats])
+        mapped, _ = map_to_gt(cl, np.array(gt_team, dtype=object))
+        team.loc[[i for i, _ in feats]] = mapped
+    return team
