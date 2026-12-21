@@ -28,20 +28,20 @@ nutpie, 4 zincir). Maçların %20'si test için ayrıldı; hiçbir maç hem eği
 | Model (test, 33 maç) | Log-kayıp | Brier | AUC |
 |---|---|---|---|
 | Sabit oran | 0,426 | 0,129 | 0,500 |
-| Lojistik regresyon | 0,244 | 0,076 | 0,922 |
-| Bayesçi hiyerarşik | 0,244 | 0,076 | 0,922 |
-| Gradyan artırma | **0,195** | **0,060** | **0,950** |
+| Lojistik regresyon | 0,242 | 0,075 | 0,924 |
+| Bayesçi hiyerarşik | 0,242 | 0,075 | 0,923 |
+| Gradyan artırma | **0,194** | **0,059** | **0,950** |
 
 Gradyan artırma açıkça en iyisi ve iyi kalibre; doğrusal modeller düşük olasılıklı paslarda fazla kötümser. Bitiş
 noktasındaki alan kontrolü test log-kaybını hem lojistikte hem gradyan artırmada yaklaşık 0,02 düşürüyor. Oyuncu ve
-takım etkileri tahmini iyileştirmiyor (log-kayıp farkı 0,0000, %95 bootstrap aralığı −0,0010 ile 0,0010). Bu
+takım etkileri tahmini iyileştirmiyor (log-kayıp farkı 0,0000, %95 bootstrap aralığı −0,0009 ile 0,0009). Bu
 yüzden Bayesçi model **kim beklenenden daha isabetli pas atıyor** sorusu için, gradyan artırmanın maç dışı tahminleri
 ise **pasın değeri** için kullanılıyor:
 
 beklenen değer = P(başarı) · xT(bitiş) − (1 − P(başarı)) · rakibin bitiş noktasındaki xT'si − xT(başlangıç).
 
 Oyuncular arasındaki fark takımlar arasındakinin yaklaşık iki katı (σ 0,27'ye karşı 0,14 logit). Sıralamanın başında
-Pedri, Jorginho, Rodri ve Xhaka var; %90 aralıkları geniş ve iç içe. Türkiye Euro 2024'te 1.894 pasın %85,1'ini
+Pedri, Rodri, Jorginho ve Xhaka var; %90 aralıkları geniş ve iç içe. Türkiye Euro 2024'te 1.894 pasın %85,1'ini
 tamamladı, beklenen %85,5'ti.
 
 ![Kalibrasyon](reports/figures/tr/03_calibration.png)
@@ -93,10 +93,11 @@ tahminle modellendi.
 | Yok (sabit oran) | 0,472 | |
 | Hızlarla | **0,211** | **0,958** |
 | Hızsız | 0,253 | 0,936 |
-| Hızsız, 360 benzeri görünür pencere | 0,316 | 0,904 |
+| Hızsız, 360 benzeri görünür pencere | 0,293 | 0,911 |
 
 Hızı bilmemek log-kaybı 0,041 artırıyor (%95 aralık 0,032–0,051, sahipliğe göre kümelenmiş bootstrap); görünür
-pencere 0,064 daha ekliyor (0,045–0,080). 360'taki hızsız kontrol değerinin çoğunu yine de koruyor.
+pencere aşağı yukarı aynı bedeli ekliyor, 0,041 (0,023–0,057). 360'taki hızsız kontrol, tam sürümün değerinin
+yaklaşık üçte ikisini yine de koruyor.
 
 **İzleme verisinde pres.** Ölçülebilen 578 kayıpta, top 5 sn içinde geri alındığında kaybeden takımın topun 10 yarda
 çevresindeki kontrolü 2 sn'de 0,077 artıyor, alınamadığında 0,025. Top ancak 2–5 sn arasında geri geldiğinde de

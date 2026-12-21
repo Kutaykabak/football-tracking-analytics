@@ -111,10 +111,10 @@ save(plots.pc_comparison_plot(pcc, LANG), "14_pc_comparison.png");
 sabit oranla 0,472, hızlarla 0,211 (AUC 0,96). Bu yüksek ayırma gücünün bir kısmı Bölüm 1'deki sızıntıdan geliyor:
 başarısız pasın bitiş noktası, rakibin topu kestiği yer.
 
-Asıl soru farklar: **hızı bilmemek** log-kaybı 0,041 artırıyor [0,032; 0,051]; **360 penceresi** buna 0,064 daha
-ekliyor [0,045; 0,080]; ikisi birlikte 0,105 [0,085; 0,125]. Yani 360'taki hızsız alan kontrolü, hızlı ve tam
-sürümün kazandırdığının (0,472 → 0,211) yaklaşık beşte ikisini kaybediyor ama hâlâ sabit orandan çok daha iyi
-(0,316). Görünür alan, hızdan daha pahalı bir eksik.
+Asıl soru farklar: **hızı bilmemek** log-kaybı 0,041 artırıyor [0,032; 0,051]; **360 penceresi** buna 0,041 daha
+ekliyor [0,023; 0,057]; ikisi birlikte 0,082 [0,062; 0,102]. Yani 360'taki hızsız alan kontrolü, hızlı ve tam
+sürümün kazandırdığının (0,472 → 0,211) yaklaşık üçte birini kaybediyor ama hâlâ sabit orandan çok daha iyi
+(0,293). İki eksiğin bedeli aşağı yukarı aynı.
 """,
         "en": """
 3,290 pass attempts (82% completed). Pitch control on its own separates completed from failed passes very well:
@@ -122,9 +122,9 @@ out-of-match log-loss is 0.472 for the constant rate and 0.211 with velocities (
 same leak as in Part 1: a failed pass ends where the opponent cut it out.
 
 The real question is the differences: **not knowing velocity** raises the log-loss by 0.041 [0.032, 0.051]; the
-**360 window** adds another 0.064 [0.045, 0.080]; both together 0.105 [0.085, 0.125]. So velocity-free pitch control on
-360 data loses about two fifths of what the full version gains (0.472 → 0.211), but it is still far better than the
-constant rate (0.316). The visible area is a more expensive gap than velocity.
+**360 window** adds another 0.041 [0.023, 0.057]; both together 0.082 [0.062, 0.102]. So velocity-free pitch control on
+360 data loses about a third of what the full version gains (0.472 → 0.211), but it is still far better than the
+constant rate (0.293). The two gaps cost about the same.
 """,
     }),
     ("md", {
@@ -207,10 +207,11 @@ print("pc_near", round(hzb[:, i].mean(), 3), np.quantile(hzb[:, i], [.05, .95]).
 """),
     ("md", {
         "tr": """
-`pc_end`, Bölüm 1'de test log-kaybını lojistik regresyonda 0,024 [0,020; 0,027], gradyan artırmada 0,021 [0,018; 0,024]
-düşürdü; Bayesçi modelde standart sapma başına +0,90 ile pas uzunluğundan sonraki en büyük katsayı. `pc_near`, Bölüm
+`pc_end`, Bölüm 1'de test log-kaybını lojistik regresyonda 0,026 [0,022; 0,029], gradyan artırmada 0,022 [0,019; 0,024]
+düşürdü; Bayesçi modeldeki katsayısı (standart sapma başına +0,93) pas çizgisine en yakın rakibin uzaklığıyla (+0,87)
+aynı büyüklükte. `pc_near`, Bölüm
 2'nin en güçlü değişkeni oldu (+0,36 [0,33; 0,38]) ve kendi oyuncu sayısının etkisini sıfıra indirdi; temel modele
-karşı test farkı −0,0023'ten −0,0038'e çıktı. Sıralamalar pek değişmedi: oyuncu etkileri eski modelle Spearman 0,95,
+karşı test farkı −0,0023'ten −0,0038'e çıktı. Sıralamalar pek değişmedi: oyuncu etkileri eski modelle Spearman 0,96,
 takımların pres etkileri 0,99.
 
 ### Sınırlar
@@ -224,11 +225,12 @@ takımların pres etkileri 0,99.
 - Model sabitleri makaleden alındı, bu veriye uydurulmadı.
 """,
         "en": """
-In Part 1, `pc_end` lowered the test log loss by 0.024 [0.020, 0.027] for logistic regression and 0.021 [0.018, 0.024]
-for gradient boosting; in the Bayesian model it is the largest coefficient after pass length (+0.90 per SD). In Part 2,
+In Part 1, `pc_end` lowered the test log loss by 0.026 [0.022, 0.029] for logistic regression and 0.022 [0.019, 0.024]
+for gradient boosting; in the Bayesian model its coefficient (+0.93 per SD) is about as large as that of the nearest
+opponent's distance to the passing line (+0.87). In Part 2,
 `pc_near` became the strongest feature (+0.36 [0.33, 0.38]) and pushed the effect of the number of own players near
 the ball to zero; the test difference against the baseline grew from −0.0023 to −0.0038. The rankings hardly moved:
-Spearman 0.95 for player effects against the earlier model, 0.99 for the teams' press effects.
+Spearman 0.96 for player effects against the earlier model, 0.99 for the teams' press effects.
 
 ### Limitations
 

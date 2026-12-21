@@ -28,20 +28,20 @@ regression, gradient boosting, and a hierarchical Bayesian logistic model with p
 | Model (test, 33 matches) | Log loss | Brier | AUC |
 |---|---|---|---|
 | Constant rate | 0.426 | 0.129 | 0.500 |
-| Logistic regression | 0.244 | 0.076 | 0.922 |
-| Bayesian hierarchical | 0.244 | 0.076 | 0.922 |
-| Gradient boosting | **0.195** | **0.060** | **0.950** |
+| Logistic regression | 0.242 | 0.075 | 0.924 |
+| Bayesian hierarchical | 0.242 | 0.075 | 0.923 |
+| Gradient boosting | **0.194** | **0.059** | **0.950** |
 
 Gradient boosting is clearly best and well calibrated; the linear models are too pessimistic about low-probability
 passes. Pitch control at the end point lowers the test log-loss by about 0.02 for both logistic regression and
 gradient boosting. Player and team effects do not improve prediction (log-loss difference 0.0000, 95% bootstrap
-interval −0.0010 to 0.0010), so the Bayesian model is used for **who passes better than expected**, and gradient boosting's
+interval −0.0009 to 0.0009), so the Bayesian model is used for **who passes better than expected**, and gradient boosting's
 out-of-fold predictions for **pass value**:
 
 expected value = P(complete) · xT(end) − (1 − P(complete)) · xT for the opponent at the end point − xT(start).
 
-Players differ about twice as much as teams (σ 0.27 vs 0.14 logit). The top of the ranking is Pedri, Jorginho,
-Rodri and Xhaka, with wide, overlapping 90% intervals. Türkiye at Euro 2024 completed 85.1% of 1,894 passes against an
+Players differ about twice as much as teams (σ 0.27 vs 0.14 logit). The top of the ranking is Pedri, Rodri,
+Jorginho and Xhaka, with wide, overlapping 90% intervals. Türkiye at Euro 2024 completed 85.1% of 1,894 passes against an
 expected 85.5%.
 
 ![Calibration](reports/figures/en/03_calibration.png)
@@ -92,10 +92,11 @@ at the end point, predicted out of match.
 | None (constant rate) | 0.472 | |
 | With velocities | **0.211** | **0.958** |
 | Without velocities | 0.253 | 0.936 |
-| Without velocities, 360-like visible window | 0.316 | 0.904 |
+| Without velocities, 360-like visible window | 0.293 | 0.911 |
 
 Dropping velocities costs 0.041 in log loss (95% interval 0.032–0.051, bootstrap clustered by possession); the
-visible window costs another 0.064 (0.045–0.080). Velocity-free control on 360 still keeps most of its value.
+visible window costs about the same again, 0.041 (0.023–0.057). Velocity-free control on 360 still keeps about two
+thirds of the value of the full version.
 
 **Pressing on tracking data.** After 578 measurable losses, the losing team's control within 10 yards of the ball
 rises by 0.077 over 2 s when the ball is won back within 5 s, against 0.025 when it is not. It also rises (0.091) when
