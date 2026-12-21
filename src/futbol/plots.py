@@ -415,3 +415,144 @@ def press_example_plot(tr: pd.DataFrame, loss_row, keepers: dict, lang: str = "t
     cb = fig.colorbar(mesh, ax=axes, orientation="horizontal", fraction=0.05, pad=0.05)
     cb.set_label(L["pe_cbar"], color=INK2)
     return fig
+
+
+LABELS_PART4 = {
+    "tr": {
+        "cvh_title": "Konum hatası (eşleşen oyuncular, test)", "cvh_x": "Hata (m)", "cvh_y": "Pay",
+        "scen": {"A": "A: kusursuz kalibrasyon", "B": "B: tam hat", "C": "C: GT kutular, bizim kalibrasyon",
+                 "A_coco": "A, hazır COCO modeli", "B_coco": "B, hazır COCO modeli"},
+        "cvd_err": "Medyan konum hatası (m)", "cvd_miss": "Kaçırılan oyuncu payı",
+        "cvd_x": "Kameraya yakın kenar çizgisinden uzaklık",
+        "bins": ["0–20 m", "20–40 m", "40+ m"],
+        "cvb_err": "Medyan konum hatası (m, %95 aralık)", "cvb_miss": "Kaçırılan oyuncu payı (%95 aralık)",
+        "cvb_title": "Hata bütçesi: kalibrasyon mu, tespit mi?",
+        "nf_clean": "Temiz 360 çerçevesi", "nf_noisy": "Hat hatasıyla bozulmuş kopya",
+        "nf_team": "Pası atanın takımı", "nf_opp": "Rakip", "nf_actor": "Pası atan",
+        "pp_dp": "Ortalama |ΔP| (test)", "pp_ll": "Log-kayıp artışı (test)", "pp_rank": "Sıralama uyumu",
+        "pp_title": "Hat hatası pas modeline ne kadar yansıyor? (8 kopya, en küçük–en büyük)",
+        "pp_models": {"hgb": "Gradyan artırma", "logistic": "Lojistik"},
+        "pp_rank_meas": {"rank_spearman": "Spearman", "rank_top20_overlap": "İlk 20 örtüşmesi"},
+    },
+    "en": {
+        "cvh_title": "Position error (matched players, test)", "cvh_x": "Error (m)", "cvh_y": "Share",
+        "scen": {"A": "A: perfect calibration", "B": "B: full pipeline", "C": "C: GT boxes, our calibration",
+                 "A_coco": "A, off-the-shelf COCO model", "B_coco": "B, off-the-shelf COCO model"},
+        "cvd_err": "Median position error (m)", "cvd_miss": "Share of players missed",
+        "cvd_x": "Distance from the touchline nearest the camera",
+        "bins": ["0–20 m", "20–40 m", "40+ m"],
+        "cvb_err": "Median position error (m, 95% interval)", "cvb_miss": "Share of players missed (95% interval)",
+        "cvb_title": "Error budget: calibration or detection?",
+        "nf_clean": "Clean 360 frame", "nf_noisy": "Copy corrupted with pipeline error",
+        "nf_team": "Passer's team", "nf_opp": "Opponent", "nf_actor": "Passer",
+        "pp_dp": "Mean |ΔP| (test)", "pp_ll": "Increase in log-loss (test)", "pp_rank": "Ranking agreement",
+        "pp_title": "How much does pipeline error reach the pass model? (8 copies, min–max)",
+        "pp_models": {"hgb": "Gradient boosting", "logistic": "Logistic"},
+        "pp_rank_meas": {"rank_spearman": "Spearman", "rank_top20_overlap": "Top-20 overlap"},
+    },
+}
+for _lang in LABELS:
+    LABELS[_lang].update(LABELS_PART4[_lang])
+SCEN_COLOR = {"A": BLUE, "B": ORANGE, "C": AQUA, "A_coco": MUTED, "B_coco": INK2}
+
+
+def cv_error_hist(err: pd.DataFrame, lang: str = "tr"):
+    L = LABELS[lang]
+    fig, ax = plt.subplots(figsize=(7, 3.8), facecolor=SURFACE)
+    _style(ax)
+    bins = np.linspace(0, 6, 49)
+    for sc in ("A", "B"):
+        m = err[(err.scenario == sc) & err.matched]
+        e = np.clip(np.hypot(m.e_along, m.e_depth), 0, 6)
+        ax.hist(e, bins=bins, histtype="step", lw=2, color=SCEN_COLOR[sc], weights=np.full(len(e), 1 / max(len(e), 1)),
+                label=f"{L['scen'][sc]} (medyan {np.median(e):.2f} m)" if lang == "tr"
+                else f"{L['scen'][sc]} (median {np.median(e):.2f} m)")
+    ax.set_title(L["cvh_title"], color=INK, loc="left", fontsize=10)
+    ax.set_xlabel(L["cvh_x"], color=INK2)
+    ax.set_ylabel(L["cvh_y"], color=INK2)
+    ax.legend(frameon=False, fontsize=9)
+    fig.tight_layout()
+    return fig
+
+
+def cv_error_by_depth(table: pd.DataFrame, lang: str = "tr"):
+    L = LABELS[lang]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.8), facecolor=SURFACE)
+    scen = [s for s in ("A", "B", "C") if s in set(table.scenario)]
+    for ax, met, key in zip(axes, ("median_error_m", "miss_rate"), ("cvd_err", "cvd_miss")):
+        _style(ax)
+        for k, sc in enumerate(scen):
+            t = table[(table.scenario == sc) & (table.metric == met)].sort_values("depth_bin")
+            x = t.depth_bin.to_numpy() + (k - (len(scen) - 1) / 2) * 0.12
+            ax.errorbar(x, t.value, yerr=[t.value - t.lo, t.hi - t.value], fmt="o-", color=SCEN_COLOR[sc], lw=1.5,
+                        ms=6, capsize=0, label=L["scen"][sc])
+        ax.set_xticks(range(3), L["bins"])
+        ax.set_title(L[key], color=INK, loc="left", fontsize=10)
+        ax.set_xlabel(L["cvd_x"], color=INK2)
+    axes[0].legend(frameon=False, fontsize=8)
+    fig.tight_layout()
+    return fig
+
+
+def cv_budget(summary: pd.DataFrame, lang: str = "tr"):
+    L = LABELS[lang]
+    scen = [s for s in ("A", "B", "C", "A_coco", "B_coco") if s in set(summary.scenario)]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.6), facecolor=SURFACE)
+    for ax, met, key in zip(axes, ("median_error_m", "miss_rate"), ("cvb_err", "cvb_miss")):
+        _style(ax)
+        t = summary[summary.metric == met].set_index("scenario").loc[scen]
+        y = np.arange(len(scen))[::-1]
+        ax.barh(y, t.value, color=[SCEN_COLOR[s] for s in scen], height=0.6)
+        ax.hlines(y, t.lo, t.hi, color=INK, lw=1.2)
+        ax.set_yticks(y, [L["scen"][s] for s in scen])
+        ax.grid(axis="y", visible=False)
+        ax.set_xlabel(L[key], color=INK2)
+    axes[0].set_title(L["cvb_title"], color=INK, loc="left", fontsize=10)
+    fig.tight_layout()
+    return fig
+
+
+def noisy_frame_example(frame: dict, noisy: dict, lang: str = "tr"):
+    L = LABELS[lang]
+    pitch = Pitch(pitch_type="statsbomb", line_color=MUTED, pitch_color=SURFACE, linewidth=1, line_zorder=2)
+    fig, axes = pitch.draw(nrows=1, ncols=2, figsize=(12, 4.6))
+    fig.set_facecolor(SURFACE)
+    for ax, f, key in zip(axes, (frame, noisy), ("nf_clean", "nf_noisy")):
+        area = np.asarray(f.get("visible_area", []), float).reshape(-1, 2)
+        if len(area):
+            ax.fill(area[:, 0], area[:, 1], color=GRIDLINE, alpha=0.6, zorder=1)
+        ff = f.get("freeze_frame", [])
+        for sel, color, lab in ((lambda q: q.get("actor"), INK, "nf_actor"),
+                                (lambda q: q.get("teammate") and not q.get("actor"), BLUE, "nf_team"),
+                                (lambda q: not q.get("teammate"), RED, "nf_opp")):
+            xy = np.array([q["location"] for q in ff if sel(q)], float).reshape(-1, 2)
+            pitch.scatter(xy[:, 0], xy[:, 1], ax=ax, s=80, color=color, edgecolors=SURFACE, lw=1.5, zorder=3,
+                          label=L[lab])
+        ax.set_title(L[key], color=INK, loc="left", fontsize=10)
+    axes[1].legend(frameon=False, fontsize=9, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.08))
+    return fig
+
+
+def propagation_plot(table: pd.DataFrame, lang: str = "tr"):
+    L = LABELS[lang]
+    t = table.set_index(["scenario", "measure"])
+    scen = [s for s in ("A", "B") if s in set(table.scenario)]
+    fig, axes = plt.subplots(1, 3, figsize=(13, 3.6), facecolor=SURFACE)
+    panels = [("pp_dp", [f"{m}_mean_abs_dp" for m in ("hgb", "logistic")], L["pp_models"]),
+              ("pp_ll", [f"{m}_logloss_change" for m in ("hgb", "logistic")], L["pp_models"]),
+              ("pp_rank", ["rank_spearman", "rank_top20_overlap"], L["pp_rank_meas"])]
+    for ax, (key, measures, names) in zip(axes, panels):
+        _style(ax)
+        ax.grid(axis="y", visible=False)
+        for k, sc in enumerate(scen):
+            y = np.arange(len(measures))[::-1] + (0.18 if k == 0 else -0.18)
+            r = t.loc[[(sc, m) for m in measures]]
+            ax.barh(y, r["mean"], height=0.32, color=SCEN_COLOR[sc], label=L["scen"][sc])
+            ax.hlines(y, r["min"], r["max"], color=INK, lw=1.2)
+        lab = [names[m.split("_")[0]] if key != "pp_rank" else names[m] for m in measures]
+        ax.set_yticks(np.arange(len(measures))[::-1], lab)
+        ax.set_xlabel(L[key], color=INK2)
+    axes[0].set_title(L["pp_title"], color=INK, loc="left", fontsize=10)
+    axes[2].legend(frameon=False, fontsize=8, loc="lower right")
+    fig.tight_layout()
+    return fig

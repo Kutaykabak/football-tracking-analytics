@@ -119,3 +119,69 @@ def test_part3_plots_bilingual(name):
 
 def test_feature_labels_cover_pc_end():
     assert "pc_end" in plots.LABELS["tr"]["features"] and "pc_end" in plots.LABELS["en"]["features"]
+
+
+def _cv_err():
+    rng = np.random.default_rng(0)
+    rows = []
+    for sc in ("A", "B"):
+        for i in range(200):
+            m = i % 7 != 0
+            rows.append({"scenario": sc, "clip": f"c{i % 5}", "frame": i, "matched": m,
+                         "e_along": rng.normal(0, 0.5) if m else np.nan, "e_depth": rng.normal(0.3, 1) if m else np.nan,
+                         "depth_bin": i % 3})
+    return pd.DataFrame(rows)
+
+
+def _cv_summary():
+    rows = []
+    for sc in ("A", "B", "C", "A_coco", "B_coco"):
+        for met, v in (("median_error_m", 0.8), ("miss_rate", 0.1), ("wrong_team", 0.05), ("fp_rate", 0.08),
+                       ("calib_fail", 0.1)):
+            rows.append({"scenario": sc, "metric": met, "value": v, "lo": v * 0.8, "hi": v * 1.2})
+    return pd.DataFrame(rows)
+
+
+def _cv_depth():
+    rows = []
+    for sc in ("A", "B", "C"):
+        for b in range(3):
+            for met, v in (("median_error_m", 0.5 + b), ("miss_rate", 0.1 * (b + 1))):
+                rows.append({"scenario": sc, "metric": met, "value": v, "lo": v * 0.8, "hi": v * 1.2, "depth_bin": b})
+    return pd.DataFrame(rows)
+
+
+def _cv_prop():
+    rows = []
+    for sc in ("A", "B"):
+        for meas, v in (("hgb_mean_abs_dp", 0.02), ("logistic_mean_abs_dp", 0.015), ("hgb_logloss_change", 0.01),
+                        ("logistic_logloss_change", 0.008), ("rank_spearman", 0.9), ("rank_top20_overlap", 0.7)):
+            rows.append({"scenario": sc, "measure": meas, "mean": v, "mc_se": v / 20, "min": v * 0.9, "max": v * 1.1})
+    return pd.DataFrame(rows)
+
+
+def _ff():
+    return {"visible_area": [30, 0, 70, 0, 100, 80, 0, 80, 30, 0],
+            "freeze_frame": [{"teammate": True, "actor": True, "keeper": False, "location": [50, 40]},
+                             {"teammate": True, "actor": False, "keeper": False, "location": [60, 30]},
+                             {"teammate": False, "actor": False, "keeper": False, "location": [65, 45]}]}
+
+
+CALLS4 = {
+    "cv_error_hist": lambda lang: plots.cv_error_hist(_cv_err(), lang),
+    "cv_error_by_depth": lambda lang: plots.cv_error_by_depth(_cv_depth(), lang),
+    "cv_budget": lambda lang: plots.cv_budget(_cv_summary(), lang),
+    "noisy_frame_example": lambda lang: plots.noisy_frame_example(_ff(), _ff(), lang),
+    "propagation_plot": lambda lang: plots.propagation_plot(_cv_prop(), lang),
+}
+
+
+@pytest.mark.parametrize("name", list(CALLS4))
+def test_part4_plots(name):
+    tr, en = CALLS4[name]("tr"), CALLS4[name]("en")
+    assert isinstance(tr, Figure) and isinstance(en, Figure)
+    assert _texts(tr) != _texts(en)
+    for fig in (tr, en):
+        assert all(ax.get_title() or ax.get_title(loc="left") or ax.get_xlabel() or ax.get_ylabel() for ax in fig.axes
+                   if ax.get_visible()
+                   and ax.get_label() != "<colorbar>")
