@@ -438,10 +438,35 @@ def step_gsr_download() -> None:
         print(download(split), flush=True)
 
 
+def step_cv_export() -> None:
+    """YOLO veri setleri (train/valid; dedektör ve anahtar nokta). Kareler sabit bağlantıyla, kopyalanmadan."""
+    from src.futbol.cv_models import export_yolo
+
+    for kind in ("det", "kp"):
+        for split in ("train", "valid"):
+            export_yolo(split, kind)
+
+
+def step_cv_train_det() -> None:
+    import torch
+
+    from src.futbol.cv_models import train_detector
+
+    print("CUDA:", torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else "-", flush=True)
+    train_detector()
+
+
+def step_cv_train_kp() -> None:
+    from src.futbol.cv_models import train_keypoints
+
+    train_keypoints()
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
          "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full,
          "hazard_sens": lambda: step_hazard_full(sensitivity=True), "metrica_download": step_metrica_download,
-         "pc_metrica": step_pc_metrica, "pc_press": step_pc_press, "gsr_download": step_gsr_download}
+         "pc_metrica": step_pc_metrica, "pc_press": step_pc_press, "gsr_download": step_gsr_download,
+         "cv_export": step_cv_export, "cv_train_det": step_cv_train_det, "cv_train_kp": step_cv_train_kp}
 
 
 def main(argv: list[str]) -> None:
