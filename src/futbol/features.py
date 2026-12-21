@@ -4,7 +4,7 @@ from __future__ import annotations
 import pandas as pd
 
 NUMERIC = ["length", "length_sq", "x", "end_x", "end_y_abs", "nearest_opp_line", "opp_in_lane",
-           "n_visible_opp", "n_visible_team", "visible_area"]
+           "n_visible_opp", "n_visible_team", "visible_area", "pc_end"]
 BINARY = ["under_pressure", "height_low", "height_high", "body_head", "body_other"]
 
 
@@ -15,7 +15,7 @@ def design_matrix(df: pd.DataFrame) -> pd.DataFrame:
     X["x"] = df["x"].astype(float)
     X["end_x"] = df["end_x"].astype(float)
     X["end_y_abs"] = (df["end_y"].astype(float) - 40.0).abs()
-    for c in ["nearest_opp_line", "opp_in_lane", "n_visible_opp", "n_visible_team", "visible_area"]:
+    for c in ["nearest_opp_line", "opp_in_lane", "n_visible_opp", "n_visible_team", "visible_area", "pc_end"]:
         X[c] = df[c].astype(float)
     X["under_pressure"] = df["under_pressure"].astype(int)
     X["height_low"] = (df["height"] == "Low Pass").astype(int)

@@ -38,8 +38,8 @@ def fit_hgb(X, y):
     return HistGradientBoostingClassifier(random_state=SEED).fit(X, y)
 
 
-def _predict_all(train: pd.DataFrame, test: pd.DataFrame) -> dict[str, np.ndarray]:
-    Xtr, Xte = design_matrix(train), design_matrix(test)
+def _predict_all(train: pd.DataFrame, test: pd.DataFrame, drop: tuple[str, ...] = ()) -> dict[str, np.ndarray]:
+    Xtr, Xte = design_matrix(train).drop(columns=list(drop)), design_matrix(test).drop(columns=list(drop))
     ytr = train["success"].to_numpy()
     return {
         "null": np.full(len(test), ytr.mean()),

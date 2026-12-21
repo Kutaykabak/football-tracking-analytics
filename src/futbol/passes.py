@@ -11,7 +11,7 @@ _EXCLUDED = {"Pass Offside", "Unknown", "Injury Clearance"}
 
 COLUMNS = ["match_id", "event_id", "team", "player_id", "player", "x", "y", "end_x", "end_y",
            "length", "angle", "height", "body_part", "under_pressure", "success", "actor_gap",
-           "nearest_opp_line", "opp_in_lane", "n_visible_opp", "n_visible_team", "visible_area"]
+           "nearest_opp_line", "opp_in_lane", "n_visible_opp", "n_visible_team", "visible_area", "pc_end"]
 
 
 def classify_outcome(pass_obj: dict) -> int | None:

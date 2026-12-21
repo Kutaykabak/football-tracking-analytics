@@ -49,7 +49,7 @@ def test_cv_scores_shape():
         "x": rng.uniform(0, 120, n), "end_x": rng.uniform(0, 120, n), "end_y": rng.uniform(0, 80, n),
         "nearest_opp_line": rng.uniform(0, 20, n), "opp_in_lane": rng.integers(0, 3, n),
         "n_visible_opp": rng.integers(0, 10, n), "n_visible_team": rng.integers(0, 10, n),
-        "visible_area": rng.uniform(1000, 4000, n), "under_pressure": rng.integers(0, 2, n).astype(bool),
+        "visible_area": rng.uniform(1000, 4000, n), "pc_end": rng.uniform(0, 1, n), "under_pressure": rng.integers(0, 2, n).astype(bool),
         "height": rng.choice(["Ground Pass", "Low Pass", "High Pass"], n),
         "body_part": rng.choice(["Foot", "Head", "Other"], n), "success": rng.integers(0, 2, n),
     })
@@ -66,7 +66,7 @@ def test_oof_hgb_predicts_every_row_without_own_match():
         "x": rng.uniform(0, 120, n), "end_x": rng.uniform(0, 120, n), "end_y": rng.uniform(0, 80, n),
         "nearest_opp_line": rng.uniform(0, 20, n), "opp_in_lane": rng.integers(0, 3, n),
         "n_visible_opp": rng.integers(0, 10, n), "n_visible_team": rng.integers(0, 10, n),
-        "visible_area": rng.uniform(1000, 4000, n), "under_pressure": rng.integers(0, 2, n).astype(bool),
+        "visible_area": rng.uniform(1000, 4000, n), "pc_end": rng.uniform(0, 1, n), "under_pressure": rng.integers(0, 2, n).astype(bool),
         "height": rng.choice(["Ground Pass", "Low Pass", "High Pass"], n),
         "body_part": rng.choice(["Foot", "Head", "Other"], n), "success": rng.integers(0, 2, n),
     })
@@ -75,3 +75,22 @@ def test_oof_hgb_predicts_every_row_without_own_match():
     p = oof_hgb(df, n_splits=5)
     assert p.shape == (n,) and ((p > 0) & (p < 1)).all()
     assert p[df.match_id.to_numpy() == 0].mean() < 0.95
+
+
+def test_predict_all_drop_columns():
+    from src.futbol.evaluate import _predict_all
+    rng = np.random.default_rng(4)
+    n = 200
+    df = pd.DataFrame({
+        "length": rng.uniform(5, 40, n), "x": rng.uniform(0, 120, n), "end_x": rng.uniform(0, 120, n),
+        "end_y": rng.uniform(0, 80, n), "nearest_opp_line": rng.uniform(0, 20, n), "opp_in_lane": rng.integers(0, 3, n),
+        "n_visible_opp": rng.integers(0, 10, n), "n_visible_team": rng.integers(0, 10, n),
+        "visible_area": rng.uniform(1000, 4000, n), "pc_end": rng.uniform(0, 1, n),
+        "under_pressure": rng.integers(0, 2, n).astype(bool), "height": "Ground Pass", "body_part": "Foot",
+    })
+    df["success"] = (df.pc_end > 0.5).astype(int)
+    full = _predict_all(df.iloc[:150], df.iloc[150:])
+    nopc = _predict_all(df.iloc[:150], df.iloc[150:], drop=("pc_end",))
+    y = df.success.iloc[150:].to_numpy()
+    acc = lambda p: ((p > 0.5) == y).mean()
+    assert acc(full["logistic"]) > 0.9 and acc(nopc["logistic"]) < 0.75

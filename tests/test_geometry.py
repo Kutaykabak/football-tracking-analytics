@@ -48,3 +48,38 @@ def test_pass_geometry_counts_keeper_as_opponent():
     g = pass_geometry(frame, (50, 40), (70, 40))
     assert g["nearest_opp_line"] == pytest.approx(1.0)
     assert g["opp_in_lane"] == 1 and g["n_visible_opp"] == 2 and g["n_visible_team"] == 1
+
+
+def _ff(*players):
+    return {"freeze_frame": [{"teammate": t, "actor": a, "keeper": k, "location": list(loc)}
+                             for t, a, k, loc in players], "visible_area": [0, 0, 120, 0, 120, 80, 0, 80]}
+
+
+def test_pc_end_open_receiver():
+    f = _ff((True, True, False, (50, 40)), (True, False, False, (70, 40)), (False, False, False, (100, 10)),
+            (False, False, False, (95, 70)))
+    assert pass_geometry(f, (50, 40), (70, 40))["pc_end"] > 0.9
+
+
+def test_pc_end_opponent_on_target():
+    f = _ff((True, True, False, (50, 40)), (True, False, False, (100, 70)), (False, False, False, (70, 40)),
+            (False, False, False, (95, 10)))
+    assert pass_geometry(f, (50, 40), (70, 40))["pc_end"] < 0.1
+
+
+def test_pc_end_no_opponents_visible():
+    f = _ff((True, True, False, (50, 40)), (True, False, False, (70, 40)))
+    assert pass_geometry(f, (50, 40), (70, 40))["pc_end"] == 1.0
+
+
+def test_pc_end_no_teammates_visible():
+    f = _ff((True, True, False, (50, 40)), (False, False, False, (70, 40)))
+    p = pass_geometry(f, (50, 40), (70, 40))["pc_end"]
+    assert np.isfinite(p) and 0.0 <= p <= 1.0
+
+
+def test_pc_end_offside_receiver_ignored():
+    # alıcı (x = 100) iki savunmacının (80, 90) ve topun ötesinde: ofsayt, kontrol rakibe geçer
+    f = _ff((True, True, False, (60, 40)), (True, False, False, (100, 40)), (False, False, False, (80, 30)),
+            (False, False, False, (90, 50)))
+    assert pass_geometry(f, (60, 40), (100, 40))["pc_end"] < 0.2

@@ -6,7 +6,7 @@ from src.futbol.features import BINARY, NUMERIC, Standardizer, design_matrix
 TOY_PASSES = pd.DataFrame({
     "length": [20.0, 10.0], "x": [50.0, 30.0], "end_x": [70.0, 40.0], "end_y": [10.0, 40.0],
     "nearest_opp_line": [2.0, 20.0], "opp_in_lane": [1, 0], "n_visible_opp": [5, 3],
-    "n_visible_team": [4, 2], "visible_area": [3000.0, 2500.0], "under_pressure": [True, False],
+    "n_visible_team": [4, 2], "visible_area": [3000.0, 2500.0], "pc_end": [0.8, 0.3], "under_pressure": [True, False],
     "height": ["High Pass", "Ground Pass"], "body_part": ["Head", "Foot"],
 })
 
@@ -24,3 +24,8 @@ def test_standardizer_only_numeric():
     Z = Standardizer().fit(X).transform(X)
     np.testing.assert_allclose(Z["length"].to_numpy(), [1.0, -1.0])
     assert Z["height_high"].tolist() == [1, 0]
+
+
+def test_design_matrix_has_pc_end():
+    X = design_matrix(TOY_PASSES)
+    assert "pc_end" in NUMERIC and list(X["pc_end"]) == [0.8, 0.3]

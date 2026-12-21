@@ -73,6 +73,19 @@ def step_baselines() -> None:
         print("test", k, {a: round(b, 4) for a, b in metrics(out.y, v).items()})
     print(f"eğitim {len(train)} pas / {train.match_id.nunique()} maç, test {len(test)} / {test.match_id.nunique()}")
 
+    from src.futbol.evaluate import paired_bootstrap
+
+    nopc = _predict_all(train, test, drop=("pc_end",))
+    rows = []
+    for k in ("logistic", "hgb"):
+        b = paired_bootstrap(out.y, preds[k], nopc[k], out.match_id)
+        rows.append({"model": k, "log_loss_pc": metrics(out.y, preds[k])["log_loss"],
+                     "log_loss_nopc": metrics(out.y, nopc[k])["log_loss"], **b})
+    pc = pd.DataFrame(rows)
+    pc.to_csv("models/baselines_pc.csv", index=False)
+    print("pc'li − pc'siz (test log-kayıp):")
+    print(pc.round(4).to_string())
+
 
 def _bayes_inputs(df, tr):
     from src.futbol.bayes_pass import index_groups
