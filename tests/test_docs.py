@@ -68,3 +68,26 @@ def test_readme_part2_ranking_caveat():
     tr = (ROOT / "README.tr.md").read_text(encoding="utf-8")
     assert "overlap" in en.split("## Part 2")[1].split("## Run it")[0]
     assert "iç içe" in tr.split("## Bölüm 2")[1].split("## Çalıştırma")[0]
+
+
+def _md3() -> str:
+    from notebook_cells_part3 import CELLS_PART3
+    return " ".join(" ".join(b["tr"].split() + b["en"].split()) for k, b in CELLS_PART3 if k == "md")
+
+
+def test_part3_states_model_constants():
+    md = _md3()
+    for tr_, en_ in (("0,7 s", "0.7 s"), ("5 m/s", "5 m/s"), ("0,45", "0.45"), ("4,3", "4.3"), ("15 m/s", "15 m/s")):
+        assert tr_ in md and en_ in md
+
+
+def test_part3_states_velocity_limit():
+    md = _md3()
+    assert "Sınırlar" in md and "Limitations" in md
+    assert "hızsız" in md.lower() and "without velocit" in md.lower()
+
+
+def test_readme_part3_section():
+    for name, head in (("README.md", "Part 3"), ("README.tr.md", "Bölüm 3")):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert head in text and "Metrica" in text
