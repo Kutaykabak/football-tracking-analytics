@@ -430,10 +430,18 @@ def step_pc_press() -> None:
     print("örnek:", ex.to_dict())
 
 
+def step_gsr_download() -> None:
+    """SoccerNet-GSR: etiketler ve örnek kareler (train/valid her 10., test her 5. kare), HTTP Range ile."""
+    from src.futbol.gsr import download
+
+    for split in ("train", "valid", "test"):
+        print(download(split), flush=True)
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
          "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full,
          "hazard_sens": lambda: step_hazard_full(sensitivity=True), "metrica_download": step_metrica_download,
-         "pc_metrica": step_pc_metrica, "pc_press": step_pc_press}
+         "pc_metrica": step_pc_metrica, "pc_press": step_pc_press, "gsr_download": step_gsr_download}
 
 
 def main(argv: list[str]) -> None:

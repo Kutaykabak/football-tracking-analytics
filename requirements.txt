@@ -16,3 +16,4 @@ h5py
 nutpie
 ipykernel
 kloppy
+# ultralytics  # yalnız .venv-cv (CUDA'lı torch ile), bkz. README Bölüm 4

@@ -6,3 +6,5 @@ __pycache__/
 .pytest_cache/
 .env
 .superpowers/
+.venv-cv/
+runs/
