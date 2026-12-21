@@ -210,43 +210,58 @@ event may be recorded at all. The flag says a press happened, not that it worked
 }))
 _after('save(plots.hazard_baseline_plot(hz, LANG)', ("md", {
     "tr": """
-Test kümesinde (33 maç) tam model, yalnız saniyeye bakan temel modelden daha iyi: log-kayıp farkı −0,0021
-[−0,0030; −0,0012], AUC 0,66'ya karşı 0,63. Fark küçük; topun ne zaman geri kazanılacağı büyük ölçüde rastlantısal.
+Test kümesinde (33 maç) tam model, yalnız saniyeye bakan temel modelden daha iyi: log-kayıp farkı −0,0023
+[−0,0033; −0,0014], AUC 0,66'ya karşı 0,63. Fark küçük; topun ne zaman geri kazanılacağı büyük ölçüde rastlantısal.
 
-En güçlü etki, topun 10 yarda çevresindeki kendi oyuncu sayısı (standart sapma başına +0,23 logit): kayıp anında
+En güçlü etki, topun 10 yarda çevresindeki kendi oyuncu sayısı (standart sapma başına +0,24 logit): kayıp anında
 topun yakınında daha çok oyuncusu olan takım topu daha çabuk alıyor. Kenara yakın kayıplar da daha çabuk geri
 alınıyor (+0,17; taç çizgisi bir savunmacı gibi çalışıyor). Önde olan takım biraz daha az hızlı geri alıyor (−0,04).
-Rakibin topun yakınındaki oyuncu sayısının ve dakikanın etkisi belirsiz. Takım etkilerinin yayılımı: pres σ 0,15,
-kaçış σ 0,19.
+Rakip kaleye yakın kayıplarda çok küçük bir artış var (+0,02). Rakibin topun yakınındaki oyuncu sayısının ve dakikanın
+etkisi belirsiz. Takım etkilerinin yayılımı: pres σ 0,16, kaçış σ 0,20.
 """,
     "en": """
-On the test set (33 matches) the full model beats a model that only knows the second: log-loss difference −0.0021
-[−0.0030, −0.0012], AUC 0.66 vs 0.63. The gain is small; when a ball is won back is largely down to chance.
+On the test set (33 matches) the full model beats a model that only knows the second: log-loss difference −0.0023
+[−0.0033, −0.0014], AUC 0.66 vs 0.63. The gain is small; when a ball is won back is largely down to chance.
 
-The strongest effect is the number of the losing team's players within 10 yards of the ball (+0.23 logit per SD):
+The strongest effect is the number of the losing team's players within 10 yards of the ball (+0.24 logit per SD):
 teams with more players near the ball at the moment of the loss win it back faster. Losses near the touchline are
 also regained faster (+0.17; the line works like an extra defender). A team that is ahead regains a little more
-slowly (−0.04). The opponent's numbers near the ball and the minute have no clear effect. Spread of team effects:
-press σ 0.15, escape σ 0.19.
+slowly (−0.04). Losses nearer the opponent's goal are regained very slightly faster (+0.02). The opponent's numbers
+near the ball and the minute have no clear effect. Spread of team effects: press σ 0.16, escape σ 0.20.
 """,
 }))
 _after('save(plots.team_forest(press, "escape", LANG)', ("md", {
     "tr": """
 Pres etkisinde başta Ekvador, İspanya, Arjantin ve Meksika var; 1.147 kayıpla İspanya'nın aralığı en dar ve sıfırın
 açıkça üstünde. En altta Ukrayna, Finlandiya, İsveç, Gana ve Galler. Kaçış etkisinde düşük değer iyi: kazandığı topu
-en iyi tutanlar İspanya (−0,38), Almanya (−0,36), İtalya (−0,33) ve Fransa (−0,24); en çok zorlananlar Uruguay,
+en iyi tutanlar İspanya (−0,39), Almanya (−0,37), İtalya (−0,34) ve Fransa (−0,25); en çok zorlananlar Uruguay,
 İran, Slovenya ve Japonya. İspanya iki listenin de başında: topu hem çabuk geri alıyor hem de geri verdirmiyor.
 """,
     "en": """
 Ecuador, Spain, Argentina and Mexico lead the press effect; with 1,147 losses Spain's interval is the narrowest and
 clearly above zero. Ukraine, Finland, Sweden, Ghana and Wales are at the bottom. For the escape effect lower is
-better: Spain (−0.38), Germany (−0.36), Italy (−0.33) and France (−0.24) keep the ball they win best; Uruguay, Iran,
+better: Spain (−0.39), Germany (−0.37), Italy (−0.34) and France (−0.25) keep the ball they win best; Uruguay, Iran,
 Slovenia and Japan struggle most. Spain top both lists: they win the ball back quickly and rarely give it back.
+""",
+}))
+_after('cmp["rank_sens"]', ("md", {
+    "tr": """
+**Duyarlılık.** Kaybeden takıma verilen duran topları (kayıpların yaklaşık %10'u) sansür yerine geri kazanma sayıp
+modeli yeniden kurdum. Takım sıralaması neredeyse aynı kalıyor: pres etkileri arasında Spearman 0,97, kaçış etkileri
+arasında 0,97. Bir takımın pres sırası ortalama 2, en fazla 7 basamak oynuyor; ilk dört aynı dört takım. Katsayılar
+da benzer (kendi oyuncu sayısı +0,23, kenar +0,18). Yani sonuçlar bu tanım kararına bağlı değil.
+""",
+    "en": """
+**Sensitivity.** I refitted the model counting set pieces awarded to the losing team (about 10% of losses) as regains
+instead of censoring them. The team ranking barely moves: Spearman 0.97 between the press effects and 0.97 between the
+escape effects. A team's press rank shifts by 2 places at the median and 7 at most; the top four are the same four
+teams. The coefficients are similar too (own players near the ball +0.23, touchline +0.18). The results do not hinge
+on this definition.
 """,
 }))
 _after('print(len(tur24)', ("md", {
     "tr": """
-Türkiye pres etkisinde 48 takım arasında 35. (−0,06 [−0,17; +0,06]), kaçış etkisinde 23.; ikisinde de aralık sıfırı
+Türkiye pres etkisinde 48 takım arasında 36. (−0,05 [−0,17; +0,06]), kaçış etkisinde 24.; ikisinde de aralık sıfırı
 içeriyor, yani ortalama bir takımdan ayırt edilemiyor. Euro 2024'te 340 kaybın %24,4'ünü 5 saniyede geri aldı;
 turnuvanın geri kalanı %24,6.
 
@@ -258,7 +273,7 @@ turnuvanın geri kalanı %24,6.
 - Oyuncu hızı ve alan kontrolü yok; Bölüm 3'te ele alınacak.
 """,
     "en": """
-Türkiye rank 35th of 48 for the press effect (−0.06 [−0.17, +0.06]) and 23rd for escape; both intervals include zero,
+Türkiye rank 36th of 48 for the press effect (−0.05 [−0.17, +0.06]) and 24th for escape; both intervals include zero,
 so Türkiye cannot be told apart from an average team. At Euro 2024 they won back 24.4% of 340 losses within 5 seconds;
 the rest of the tournament managed 24.6%.
 

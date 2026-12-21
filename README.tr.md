@@ -62,13 +62,14 @@ anında topun 10 yarda çevresinde kaybeden takımdan daha çok oyuncu varken ge
 
 **Model.** Bayesçi ayrık zamanlı tehlike modeli (saniyeye göre logit tehlike, kayıp yeri, 360 çerçevesindeki oyuncu
 sayıları, skor, dakika) ve iki takım etkisi: topu kaybeden takımın **pres etkisi**, topu kazanan takımın **kaçış
-etkisi**. Ayrılmış 33 maçta yalnız zamana bakan temel modeli geçiyor (log-kayıp −0,0021, %95 bootstrap aralığı
-−0,0030 ile −0,0012).
+etkisi**. Ayrılmış 33 maçta yalnız zamana bakan temel modeli geçiyor (log-kayıp −0,0023, %95 bootstrap aralığı
+−0,0033 ile −0,0014).
 
 En iyi pres yapanlar Ekvador, İspanya, Arjantin ve Meksika, ama %90 aralıkları geniş ve iç içe (Ekvador'unki 225
 kayba dayanıyor); İspanya kazandığı topu da herkesten iyi tutuyor (kaçış
-etkisi −0,38). Türkiye preste 48 takım arasında 35., kaçışta 23.; ikisinde de ortalamadan ayırt edilemiyor. Euro
-2024'te kayıplarının %24,4'ünü 5 sn'de geri aldı, diğer takımlar %24,6.
+etkisi −0,39). Türkiye preste 48 takım arasında 36., kaçışta 24.; ikisinde de ortalamadan ayırt edilemiyor. Euro
+2024'te kayıplarının %24,4'ünü 5 sn'de geri aldı, diğer takımlar %24,6. Kaybeden takıma verilen duran topları geri
+kazanma saymak sıralamayı neredeyse değiştirmiyor (Spearman 0,97).
 
 ![Geri kazanma eğrileri](reports/figures/tr/08_km.png)
 ![Takımların pres etkisi](reports/figures/tr/11_press_teams.png)
@@ -87,6 +88,7 @@ py -m src.futbol.run value
 py -m src.futbol.run losses
 py -m src.futbol.run hazard        # test karşılaştırması için yalnız eğitim maçlarıyla (~20 dk)
 py -m src.futbol.run hazard_full   # takım etkileri için son tehlike modeli (~25 dk)
+py -m src.futbol.run hazard_sens   # duyarlılık: kaybedenin duran topu geri kazanma sayılır (~40 dk)
 py tools/make_notebooks.py         # notebooks/futbol_analizi.ipynb (TR), football_analysis.ipynb (EN)
 py -m pytest -q
 ```

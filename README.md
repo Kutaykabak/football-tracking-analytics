@@ -61,13 +61,14 @@ when more of the losing team's players are within 10 yards of the ball.
 
 **Model.** A Bayesian discrete-time hazard model (logit hazard by second, loss location, player counts from the 360
 frame, score, minute) with two team effects: the **press effect** of the team that lost the ball and the **escape
-effect** of the team that won it. On 33 held-out matches it beats a time-only baseline (log-loss −0.0021,
-95% bootstrap interval −0.0030 to −0.0012).
+effect** of the team that won it. On 33 held-out matches it beats a time-only baseline (log-loss −0.0023,
+95% bootstrap interval −0.0033 to −0.0014).
 
 Ecuador, Spain, Argentina and Mexico press best, though the 90% intervals are wide and overlap (Ecuador's rests
 on 225 losses); Spain also keeps the ball it wins better than anyone (escape effect
-−0.38). Türkiye are 35th of 48 for pressing and 23rd for escape, both indistinguishable from average; at Euro 2024 they
-regained 24.4% of losses within 5 s against 24.6% for everyone else.
+−0.39). Türkiye are 36th of 48 for pressing and 24th for escape, both indistinguishable from average; at Euro 2024 they
+regained 24.4% of losses within 5 s against 24.6% for everyone else. Counting set pieces awarded to the losing team
+as regains leaves the ranking almost unchanged (Spearman 0.97).
 
 ![Regain curves](reports/figures/en/08_km.png)
 ![Press effect by team](reports/figures/en/11_press_teams.png)
@@ -86,6 +87,7 @@ py -m src.futbol.run value
 py -m src.futbol.run losses
 py -m src.futbol.run hazard        # train-only hazard model for the test comparison (~20 min)
 py -m src.futbol.run hazard_full   # final hazard model for the team effects (~25 min)
+py -m src.futbol.run hazard_sens   # sensitivity: loser's set pieces count as regains (~40 min)
 py tools/make_notebooks.py         # notebooks/football_analysis.ipynb (EN), futbol_analizi.ipynb (TR)
 py -m pytest -q
 ```
