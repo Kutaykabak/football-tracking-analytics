@@ -34,3 +34,23 @@ def test_events_schema():
     assert ev.loc[1, "x0"] == pytest.approx(0.45 * 105)
     assert ev.loc[1, "y0"] == pytest.approx((1 - 0.39) * 68)
     assert ev.loc[1, "subtype"] == ""
+    assert ev.loc[1, "from"] == "19" and ev.loc[1, "to"] == "21"
+
+
+GAME3 = Path("data/raw/metrica/Sample_Game_3_tracking.txt")
+
+
+@pytest.mark.skipif(not GAME3.exists(), reason="Metrica 3. maç indirilmemiş")
+def test_game3_matches_schema():
+    from src.futbol.metrica import load_game
+
+    tr, ev = load_game(3)
+    assert tr.index.name == "frame" and {"period", "time", "ball_x", "ball_y"} <= set(tr.columns)
+    pcols = [c for c in tr.columns if c[:2] in ("H_", "A_")]
+    assert pcols and all(c.endswith(("_x", "_y")) for c in pcols)
+    assert tr.ball_x.dropna().between(-5, 110).all()
+    assert list(ev.columns) == ["team", "type", "subtype", "period", "start_frame", "end_frame", "from", "to",
+                                "x0", "y0", "x1", "y1"]
+    assert (ev.type == "PASS").sum() >= 500 and set(ev.team) == {"H", "A"}
+    passer = ev[ev.type == "PASS"].iloc[0]
+    assert f"{passer.team}_{passer['from']}_x" in tr.columns
