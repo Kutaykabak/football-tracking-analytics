@@ -326,9 +326,55 @@ def step_metrica_download() -> None:
         print(ev.groupby(["type"]).size().to_string())
 
 
+def step_pc_metrica() -> None:
+    import json
+    from pathlib import Path
+
+    import numpy as np
+    import pandas as pd
+
+    from src.futbol.kinematics import add_velocities, attack_direction, goalkeepers
+    from src.futbol.metrica import load_game
+    from src.futbol.pc_eval import compare, pass_attempts, pc_versions, visible_x_extent
+    from src.futbol.statsbomb import load_frames, match_ids
+
+    ext = np.concatenate([visible_x_extent(load_frames(m) or []) for m in match_ids()[:20]])
+    extent = float(np.median(ext))
+    Path("reports/tables").mkdir(parents=True, exist_ok=True)
+    json.dump({"median_m": extent, "q25_m": float(np.quantile(ext, .25)), "q75_m": float(np.quantile(ext, .75)),
+               "n_frames": int(len(ext))}, open("reports/tables/visible_extent.json", "w"), indent=1)
+    print(f"görünür alan x açıklığı medyanı {extent:.1f} m ({len(ext)} çerçeve)")
+
+    parts = []
+    for n in (1, 2, 3):
+        tr, ev = load_game(n)
+        tr = add_velocities(tr)
+        keepers = goalkeepers(tr)
+        dirs = {(t, p): attack_direction(tr, t, p) for t in ("H", "A") for p in tr["period"].unique()}
+        pa = pass_attempts(ev)
+        rows, skipped = [], 0
+        for _, r in pa.iterrows():
+            out = pc_versions(tr, r, keepers, extent, dirs[(r["team"], r["period"])])
+            if out is None:
+                skipped += 1
+                continue
+            rows.append(r.to_dict() | out)
+        df = pd.DataFrame(rows)
+        df.insert(0, "match", n)
+        parts.append(df)
+        print(f"maç {n}: {len(pa)} pas denemesi, {skipped} atlandı (top konumu yok), başarı {df.success.mean():.3f}")
+    allp = pd.concat(parts, ignore_index=True)
+    allp.to_parquet("data/processed/metrica_passes.parquet", index=False)
+    t = compare(allp)
+    t.to_csv("reports/tables/pc_comparison.csv", index=False)
+    print(f"toplam {len(allp)} pas, başarı {allp.success.mean():.3f}")
+    print(t.round(4).to_string())
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
          "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full,
-         "hazard_sens": lambda: step_hazard_full(sensitivity=True), "metrica_download": step_metrica_download}
+         "hazard_sens": lambda: step_hazard_full(sensitivity=True), "metrica_download": step_metrica_download,
+         "pc_metrica": step_pc_metrica}
 
 
 def main(argv: list[str]) -> None:
