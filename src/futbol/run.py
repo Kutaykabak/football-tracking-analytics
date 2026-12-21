@@ -151,26 +151,32 @@ def step_bayes() -> None:
     print(out.round(4).to_string())
 
 
-def step_bayes_full() -> None:
-    """Sıralama için son model: tüm paslarla (test değerlendirmesi step_bayes'te kaldı)."""
+def _fit_bayes_full(df, nc_path: str, diag_path: str):
+    """Tüm paslarla hiyerarşik Bayes modeli; (idata, tanı)."""
     import json
     import time
 
     import numpy as np
-    import pandas as pd
 
     from src.futbol.bayes_pass import diagnostics, fit_hierarchical
 
-    df = pd.read_parquet("data/processed/passes.parquet")
-    all_rows = np.arange(len(df))
-    Z, pl, tm = _bayes_inputs(df, all_rows)
+    Z, pl, tm = _bayes_inputs(df, np.arange(len(df)))
     t0 = time.time()
     idata = fit_hierarchical(Z, df["success"].to_numpy(), pl, tm, tune=2000, chains=4)
-    idata.to_netcdf("models/bayes_pass_full.nc")
+    idata.to_netcdf(nc_path)
     diag = diagnostics(idata)
     diag.update({"fit_rows": int(len(df)), "tune": 2000, "chains": 4, "minutes": (time.time() - t0) / 60})
-    json.dump(diag, open("models/bayes_full_diag.json", "w"), indent=1)
-    print(diag)
+    json.dump(diag, open(diag_path, "w"), indent=1)
+    print(diag, flush=True)
+    return idata, diag
+
+
+def step_bayes_full() -> None:
+    """Sıralama için son model: tüm paslarla (test değerlendirmesi step_bayes'te kaldı)."""
+    import pandas as pd
+
+    _fit_bayes_full(pd.read_parquet("data/processed/passes.parquet"), "models/bayes_pass_full.nc",
+                    "models/bayes_full_diag.json")
 
 
 def step_value() -> None:
@@ -579,12 +585,149 @@ def step_cv_eval() -> None:
     print(summ.pivot(index="metric", columns="scenario", values="value").round(3).to_string())
 
 
+def step_cv_noise() -> None:
+    """Senaryo A ve B hatalarından gürültü modelleri; 360'ta yakın kenar yedek kuralının payı (ilk 20 maç)."""
+    import json
+
+    import numpy as np
+    import pandas as pd
+
+    from src.futbol.noise import fit_noise, near_side_360
+    from src.futbol.statsbomb import load_frames, match_ids
+
+    for sc in ("A", "B"):
+        m = fit_noise(pd.read_parquet(f"data/processed/cv_errors_{sc}.parquet"),
+                      pd.read_parquet(f"data/processed/cv_frames_{sc}.parquet"))
+        json.dump(m.to_json(), open(f"models/noise_{sc}.json", "w"), indent=1)
+        print(sc, json.dumps(m.to_json()), flush=True)
+    rng = np.random.default_rng(2026)
+    n = fb = 0
+    for mid in match_ids()[:20]:
+        for f in load_frames(mid) or []:
+            n += 1
+            fb += near_side_360(f.get("visible_area"), rng)[1]
+    print(f"360 yakın kenar yedek kural payı: {fb / n:.3f} ({n} çerçeve)", flush=True)
+
+
+R_NOISE = 8
+
+
+def step_cv_propagate() -> None:
+    """Senaryo A ve B gürültüsüyle 360 çerçevelerini R kez boz; temiz eğitimli modellerle tahmin ve sıralama değişimi."""
+    import time
+
+    import numpy as np
+    import pandas as pd
+    from sklearn.metrics import log_loss, roc_auc_score
+    from sklearn.model_selection import GroupKFold
+
+    from src.futbol.evaluate import fit_hgb, fit_logistic, split_by_match
+    from src.futbol.features import design_matrix
+    from src.futbol.noise import NoiseModel
+    from src.futbol.propagate import GEOM_COLS, above_expected, noisy_features, ranking_change
+    from src.futbol.statsbomb import load_frames
+
+    import json
+
+    df = pd.read_parquet("data/processed/passes.parquet")
+    models = {sc: NoiseModel.from_json(json.load(open(f"models/noise_{sc}.json"))) for sc in ("A", "B")}
+    store = {sc: [] for sc in models}
+    t0 = time.time()
+    for k, (mid, g) in enumerate(df.groupby("match_id", sort=True)):
+        frames = {f["event_uuid"]: f for f in load_frames(int(mid)) or []}
+        for si, (sc, m) in enumerate(models.items()):
+            for r in range(R_NOISE):
+                rng = np.random.default_rng([2026, si, r, int(mid)])
+                out = noisy_features(g, frames, m, rng)[["event_id", *GEOM_COLS]].assign(draw=r)
+                store[sc].append(out)
+        if k % 10 == 0:
+            print(f"maç {k + 1}: {(time.time() - t0) / 60:.1f} dk", flush=True)
+    noisy = {}
+    for sc in models:
+        noisy[sc] = pd.concat(store[sc], ignore_index=True)
+        noisy[sc].to_parquet(f"data/processed/noisy_features_{sc}.parquet", index=False)
+
+    tr, te = split_by_match(df)
+    X, y = design_matrix(df), df["success"].to_numpy()
+    fitted = {"logistic": fit_logistic(X.iloc[tr], y[tr]), "hgb": fit_hgb(X.iloc[tr], y[tr])}
+    folds = list(GroupKFold(n_splits=5).split(X, groups=df["match_id"]))
+    fold_models = [fit_hgb(X.iloc[a], y[a]) for a, _ in folds]
+
+    def oof(Xn):
+        p = np.empty(len(Xn))
+        for (_, b), mdl in zip(folds, fold_models):
+            p[b] = mdl.predict_proba(Xn.iloc[b])[:, 1]
+        return p
+
+    clean_test = {n: m.predict_proba(X.iloc[te])[:, 1] for n, m in fitted.items()}
+    p0 = oof(X)
+    rank0 = above_expected(df, p0)
+    rows = []
+    for sc in models:
+        for r in range(R_NOISE):
+            nf = noisy[sc][noisy[sc].draw == r].set_index("event_id").loc[df["event_id"], GEOM_COLS]
+            dn = df.copy()
+            dn[GEOM_COLS] = nf.to_numpy()
+            Xn = design_matrix(dn)
+            res = {"scenario": sc, "draw": r}
+            for n, mdl in fitted.items():
+                pn = mdl.predict_proba(Xn.iloc[te])[:, 1]
+                res[f"{n}_logloss_change"] = log_loss(y[te], pn) - log_loss(y[te], clean_test[n])
+                res[f"{n}_auc_change"] = roc_auc_score(y[te], pn) - roc_auc_score(y[te], clean_test[n])
+                res[f"{n}_mean_abs_dp"] = float(np.abs(pn - clean_test[n]).mean())
+            rc = ranking_change(rank0, above_expected(dn, oof(Xn)))
+            res.update({"rank_spearman": rc["spearman"], "rank_top20_overlap": rc["top_overlap"],
+                        "n_players": rc["n_players"]})
+            rows.append(res)
+            print(res, flush=True)
+    draws = pd.DataFrame(rows)
+    draws.to_csv("reports/tables/cv_propagation_draws.csv", index=False)
+    long = draws.melt(id_vars=["scenario", "draw"], var_name="measure").groupby(["scenario", "measure"]).value
+    table = pd.DataFrame({"mean": long.mean(), "mc_se": long.std(ddof=1) / np.sqrt(R_NOISE),
+                          "min": long.min(), "max": long.max()}).reset_index()
+    table.to_csv("reports/tables/cv_propagation.csv", index=False)
+    print(table.round(4).to_string())
+
+
+def step_cv_bayes_noisy() -> None:
+    """Senaryo B'nin 1. bozulmuş kopyasıyla tüm paslarda Bayes modeli; oyuncu etkileri temiz modelle karşılaştırılır."""
+    import json
+
+    import arviz as az
+    import numpy as np
+    import pandas as pd
+    from scipy.stats import spearmanr
+
+    from src.futbol.bayes_pass import player_effects
+    from src.futbol.propagate import GEOM_COLS
+
+    df = pd.read_parquet("data/processed/passes.parquet")
+    nf = pd.read_parquet("data/processed/noisy_features_B.parquet")
+    nf = nf[nf.draw == 0].set_index("event_id").loc[df["event_id"], GEOM_COLS]
+    dn = df.copy()
+    dn[GEOM_COLS] = nf.to_numpy()
+    idata, diag = _fit_bayes_full(dn, "models/bayes_noisy.nc", "models/bayes_noisy_diag.json")
+    clean = az.from_netcdf("models/bayes_pass_full.nc")
+    ids = pd.Index(pd.unique(df["player_id"]))
+    counts = df.groupby("player_id").size()
+    keep = ids[counts.reindex(ids).to_numpy() >= 200]
+    e0, e1 = player_effects(clean, ids).set_index(ids), player_effects(idata, ids).set_index(ids)
+    out = {"spearman_players_200": float(spearmanr(e0.loc[keep, "mean"], e1.loc[keep, "mean"])[0]),
+           "n_players": int(len(keep)),
+           "sigma_player": [float(clean.posterior["sigma_player"].mean()), float(idata.posterior["sigma_player"].mean())],
+           "sigma_team": [float(clean.posterior["sigma_team"].mean()), float(idata.posterior["sigma_team"].mean())],
+           **{k: diag[k] for k in ("rhat_max", "ess_bulk_min", "minutes")}}
+    json.dump(out, open("reports/tables/cv_bayes_noisy.json", "w"), indent=1)
+    print(out, flush=True)
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
          "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full,
          "hazard_sens": lambda: step_hazard_full(sensitivity=True), "metrica_download": step_metrica_download,
          "pc_metrica": step_pc_metrica, "pc_press": step_pc_press, "gsr_download": step_gsr_download,
          "cv_export": step_cv_export, "cv_train_det": step_cv_train_det, "cv_train_kp": step_cv_train_kp,
-         "cv_infer": step_cv_infer, "cv_eval": step_cv_eval}
+         "cv_infer": step_cv_infer, "cv_eval": step_cv_eval,
+         "cv_noise": step_cv_noise, "cv_propagate": step_cv_propagate, "cv_bayes_noisy": step_cv_bayes_noisy}
 
 
 def main(argv: list[str]) -> None:
