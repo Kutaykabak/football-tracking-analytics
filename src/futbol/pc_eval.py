@@ -78,9 +78,9 @@ def pc_versions(tr: pd.DataFrame, row, keepers: dict[str, str], extent: float, d
     def run(a_keep, d_keep, vel: bool) -> float:
         ax, av, dx, dv = a_xy[a_keep], a_v[a_keep], d_xy[d_keep], d_v[d_keep]
         p_idx = None if passer is None or not a_keep[passer] else int(a_keep[:passer].sum())
-        on = ~offside_mask(ax, dx, ball, p_idx, attack_dir=direction)
         gk_a = None if a_gk is None or not a_keep[a_gk] else int(a_keep[:a_gk].sum())
         gk_d = None if d_gk is None or not d_keep[d_gk] else int(d_keep[:d_gk].sum())
+        on = ~offside_mask(ax, dx, ball, p_idx, attack_dir=direction, goal_line_defender=gk_d is None)
         if gk_a is not None:
             gk_a = int(on[:gk_a].sum()) if on[gk_a] else None
         return float(pitch_control(ax[on], dx, ball, target, att_v=av[on] if vel else None,

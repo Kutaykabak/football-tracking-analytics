@@ -71,3 +71,19 @@ def test_compare_shapes():
     assert list(t.index) == ["const", "pc_vel", "pc_novel", "pc_window", "novel-vel", "window-novel", "window-vel"]
     assert t.loc["pc_vel", "log_loss"] < t.loc["const", "log_loss"]
     assert t.loc["novel-vel", "diff"] > 0 and t.loc["novel-vel", "lo"] > 0
+
+
+def test_pc_versions_window_without_keeper_uses_goal_line():
+    # pencere [30, 70]; kaleci (100) pencere dışında. Alıcı H_9 (63) iki savunmacının (60, 65) arasında: ofsayt değil
+    tr = pd.DataFrame({"period": [1], "time": [0.0], "ball_x": [50.0], "ball_y": [34.0],
+                       "H_1_x": [5.0], "H_1_y": [34.0], "H_7_x": [50.0], "H_7_y": [34.0],
+                       "H_9_x": [63.0], "H_9_y": [34.0], "A_1_x": [100.0], "A_1_y": [34.0],
+                       "A_4_x": [60.0], "A_4_y": [40.0], "A_5_x": [65.0], "A_5_y": [20.0]},
+                      index=pd.Index([10], name="frame"))
+    for c in [c for c in tr.columns if c[:2] in ("H_", "A_")]:
+        tr[c[:-2] + "_v" + c[-1]] = 0.0
+    row = ROW.copy()
+    row["x1"], row["y1"] = 63.0, 34.0
+    out = pc_versions(tr, row, KEEPERS, extent=40.0, direction=1)
+    assert out["pc_novel"] > 0.7
+    assert out["pc_window"] > 0.7

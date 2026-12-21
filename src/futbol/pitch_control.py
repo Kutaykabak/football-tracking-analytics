@@ -74,11 +74,15 @@ def pitch_control(att_xy, def_xy, ball_xy, targets, att_v=None, def_v=None, att_
 
 
 def offside_mask(att_xy, def_xy, ball_xy, passer: int | None, attack_dir: int = 1,
-                 length: float = 105.0) -> np.ndarray:
-    """True = ofsayt. Rakip yarı sahada ve max(top, sondan ikinci savunmacı) ötesindeki hücumcular (pası atan hariç)."""
+                 length: float = 105.0, goal_line_defender: bool = False) -> np.ndarray:
+    """True = ofsayt. Rakip yarı sahada ve max(top, sondan ikinci savunmacı) ötesindeki hücumcular (pası atan hariç).
+    goal_line_defender: kaleci görünmüyorsa kale çizgisine sanal bir savunmacı eklenir (kaleci büyük olasılıkla
+    görüntünün dışında, kalesinin önünde)."""
     att = np.asarray(att_xy, float).reshape(-1, 2)
     dfn = np.asarray(def_xy, float).reshape(-1, 2)
     dfn = dfn[np.isfinite(dfn).all(1)]
+    if goal_line_defender:
+        dfn = np.vstack([dfn, [[length if attack_dir == 1 else 0.0, 0.0]]])
     mask = np.zeros(len(att), bool)
     if len(dfn) < 2:
         return mask

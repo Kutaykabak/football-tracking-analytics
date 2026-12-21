@@ -83,3 +83,17 @@ def test_pc_end_offside_receiver_ignored():
     f = _ff((True, True, False, (60, 40)), (True, False, False, (100, 40)), (False, False, False, (80, 30)),
             (False, False, False, (90, 50)))
     assert pass_geometry(f, (60, 40), (100, 40))["pc_end"] < 0.2
+
+
+def test_pc_end_onside_when_keeper_not_visible():
+    # alıcı (85) görünen iki savunmacının (80, 90) arasında, kaleci görünmüyor: ofsayt değil
+    f = _ff((True, True, False, (60, 40)), (True, False, False, (85, 40)), (False, False, False, (80, 30)),
+            (False, False, False, (90, 50)))
+    assert pass_geometry(f, (60, 40), (85, 40))["pc_end"] > 0.8
+
+
+def test_pc_end_offside_when_keeper_visible():
+    # aynı sahne, ama 90'daki savunmacı kaleci: çizgi 80, alıcı ofsayt
+    f = _ff((True, True, False, (60, 40)), (True, False, False, (85, 40)), (False, False, False, (80, 30)),
+            (False, False, True, (90, 50)))
+    assert pass_geometry(f, (60, 40), (85, 40))["pc_end"] < 0.5

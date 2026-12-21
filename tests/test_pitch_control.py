@@ -98,3 +98,15 @@ def test_speed_single_target():
     att, dfn = rng.uniform(0, 68, (11, 2)), rng.uniform(0, 68, (11, 2))
     t = min(timeit.repeat(lambda: pitch_control(att, dfn, BALL, T), number=20, repeat=3)) / 20
     assert t < 0.005
+
+
+def test_offside_virtual_keeper_on_goal_line():
+    # kaleci görünmüyor: çizgi görünen ikinci en geri savunmacı değil, en geri görünen savunmacı olmalı
+    dfn = np.array([[80.0, 30.0], [90.0, 34.0]])
+    att = np.array([[60.0, 30.0], [85.0, 20.0]])
+    assert list(offside_mask(att, dfn, att[0], passer=0)) == [False, True]
+    assert list(offside_mask(att, dfn, att[0], passer=0, goal_line_defender=True)) == [False, False]
+    left = offside_mask(105.0 - att, 105.0 - dfn, 105.0 - att[0], passer=0, attack_dir=-1, goal_line_defender=True)
+    assert list(left) == [False, False]
+    # tek görünen savunmacı + sanal kaleci: çizgi o savunmacı
+    assert list(offside_mask(att, dfn[:1], att[0], passer=0, goal_line_defender=True)) == [False, True]

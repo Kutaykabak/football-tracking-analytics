@@ -59,7 +59,8 @@ def frame_control(frame: dict, ball, targets, attackers_are_teammates: bool = Tr
     keep = np.ones(len(att), bool)
     if offside:
         actor = next((i for i, p in enumerate(att) if p.get("actor")), None)
-        keep = ~offside_mask(a_xy, d_xy, ball_m, actor, attack_dir=1)
+        no_keeper = not any(p.get("keeper") for p in dfn)
+        keep = ~offside_mask(a_xy, d_xy, ball_m, actor, attack_dir=1, goal_line_defender=no_keeper)
     att_k = [p for p, k in zip(att, keep) if k]
     a_gk = next((i for i, p in enumerate(att_k) if p.get("keeper")), None)
     d_gk = next((i for i, p in enumerate(dfn) if p.get("keeper")), None)
