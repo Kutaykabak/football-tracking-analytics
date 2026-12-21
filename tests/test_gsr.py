@@ -101,3 +101,11 @@ def _failing(fetch, after: int):
         return fetch(s, e)
 
     return wrapped
+
+
+def test_parse_labels_missing_pitch_position():
+    d = json.load(open(FIX / "gsr_labels.json", encoding="utf-8"))
+    d["annotations"][0]["bbox_pitch"] = None
+    persons, _ = parse_labels(d, "SNGS-999")
+    assert len(persons) == 6
+    assert persons.px.isna().sum() == 1 and persons.py.isna().sum() == 1

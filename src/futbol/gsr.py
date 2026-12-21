@@ -98,13 +98,13 @@ def parse_labels(d: dict, clip: str) -> tuple[pd.DataFrame, pd.DataFrame]:
             continue
         cat = a.get("category_id")
         if cat in ROLES:
-            b, p = a["bbox_image"], a["bbox_pitch"]
+            b, p = a["bbox_image"], a.get("bbox_pitch") or {}
             persons.append({
                 "clip": clip, "frame": frame, "track_id": int(a.get("track_id", -1)), "role": ROLES[cat],
                 "team": a["attributes"].get("team"), "jersey": a["attributes"].get("jersey"),
                 "x": float(b["x"]), "y": float(b["y"]), "w": float(b["w"]), "h": float(b["h"]),
                 "foot_u": float(b["x"]) + float(b["w"]) / 2, "foot_v": float(b["y"]) + float(b["h"]),
-                "px": float(p["x_bottom_middle"]), "py": float(p["y_bottom_middle"]),
+                "px": float(p.get("x_bottom_middle", "nan")), "py": float(p.get("y_bottom_middle", "nan")),
             })
         elif a.get("supercategory") == "pitch":
             for name, pts in a.get("lines", {}).items():
