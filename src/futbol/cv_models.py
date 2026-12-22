@@ -113,8 +113,9 @@ def _train(task: str, data: Path, model: str, epochs: int, imgsz: int, name: str
             print(f"{name}: imgsz {size}, en iyi ağırlık {best}", flush=True)
             return WEIGHTS / f"{name}.pt"
         except RuntimeError as e:  # CUDA bellek yetmezliği → bir kademe küçük görüntü
-            if "out of memory" not in str(e).lower():
-                raise
+            print(f"{name}: hata: {str(e)[:400]}", flush=True)
+            if "out of memory" not in str(e).lower() or last is not None:
+                raise  # yarıda kalan çalıştırmada küçültmek sıfırdan başlamak demek: önce yeniden dene
             print(f"{name}: imgsz {size} belleğe sığmadı, küçültülüyor", flush=True)
     raise RuntimeError(f"{name}: hiçbir boyut belleğe sığmadı")
 
