@@ -11,7 +11,7 @@ topu ne kadar çabuk geri kazanıyor**, **sahanın hangi kısmını kim kontrol 
 | 1 | Pas riski ve değeri (StatsBomb 360) | tamam |
 | 2 | Top kaybı sonrası pres (sağkalım analizi) | tamam |
 | 3 | Alan kontrolü ve oyuncu hızı bilinmeyince ne kaybediliyor | tamam |
-| 4 | Yayın görüntüsünden konum ve hatanın modele yayılması | planlandı |
+| 4 | Yayın görüntüsünden konum ve hatanın modele yayılması | tamam |
 
 ## Bölüm 1: pas riski ve değeri
 
@@ -113,7 +113,61 @@ zaman kesildiği yerde bitiyor, bu da ayırma gücünü olduğundan iyi gösteri
 ![Hızlı ve hızsız alan kontrolü](reports/figures/tr/13_pitch_control.png)
 ![Her eksiğin bedeli](reports/figures/tr/14_pc_comparison.png)
 
+## Bölüm 4: yayın görüntüsünden konum
+
+**Soru.** 360 konumları da yayın görüntüsünden çıkarılıyor. Kendi kurduğum hafif bir hat bunu ne kadar doğru yapıyor
+ve hatası Bölüm 1'deki pas modeline ne kadar yansıyor?
+
+**Veri.** [SoccerNet-GSR](https://huggingface.co/datasets/SoccerNet/SN-GSR-2025) (Game State Reconstruction): her
+oyuncunun sahadaki gerçek konumu, takımı, rolü ve saha çizgisi etiketleriyle 30 saniyelik yayın klipleri. Eğitim 57,
+doğrulama 58, test 49 klip; eğitim ve doğrulamadan her 10. kareyi, testten her 5. kareyi kullandım (15.975 kare).
+Kareler yayın görüntüsü: depoda, not defterlerinde ve grafiklerde hiçbiri yok.
+
+**Hat.** GSR ile ince ayarlanmış YOLO11n ile oyuncu tespiti (oyuncu, kaleci, hakem); YOLO11n-pose modelinin bulduğu
+24 saha noktasından RANSAC'lı DLT ile görüntü → saha homografisi; ayak noktası sahaya; takım gövde renginden (klip
+başına k-ortalamalar). Eşikler doğrulamada seçildi, test bir kez ölçüldü; %95 aralıklar klip kümeli bootstrap'ten.
+
+| Senaryo (test, 49 klip) | Medyan hata | 90. yüzdelik | Kaçırılan oyuncu | Yanlış takım |
+|---|---|---|---|---|
+| A: kusursuz kalibrasyon + bizim tespitler | **0,20 m** (0,19–0,21) | 0,57 m | %6,9 | %1,6 |
+| B: tam hat | 1,77 m (1,43–2,28) | 9,0 m | %39 | %1,7 |
+| C: gerçek kutular + bizim kalibrasyon | 1,71 m | 9,2 m | %35 | |
+
+Hatanın neredeyse tamamı kalibrasyondan geliyor: karelerin %33'ünde hiç kurulamıyor, kurulduğunda da kameraya yakın
+oyuncuları 1,6 m uzağa, uzaktakileri 1,0 m yakına itiyor. Tespitin kendisi sorun değil.
+
+**Yayılım.** Bu hatalardan kurulan bir gürültü modeli (karedeki herkese ortak kayma, bireysel hata, derinlik sapması,
+kaçırma, takım değişimi) her senaryoda bütün pasların 360 çerçevelerini 8 kez bozdu; temiz veriyle eğitilmiş Bölüm 1
+modelleri test maçlarında bu bozuk çerçevelerle tahmin yaptı.
+
+| Bölüm 1'e etkisi (8 kopyanın ortalaması) | A | B |
+|---|---|---|
+| Test log-kaybı, gradyan artırma (temiz 0,194) | +0,016 | +0,094 |
+| Test AUC, gradyan artırma | −0,010 | −0,067 |
+| Tahmin edilen olasılıkta ortalama değişim | 2,3 puan | 8,0 puan |
+| Pasör sıralaması, Spearman (195 oyuncu) | 0,96 | 0,83 |
+| İlk 20'de kalan | %79 | %54 |
+
+Tam hatta kayıp, Bölüm 3'te alan kontrolünün kazandırdığının yaklaşık dört katı: konumların kalitesi modele eklenen bir
+özellikten daha önemli. Bayesçi modeli bozuk bir kopyayla baştan kurunca pasör sıralaması yakın kalıyor (Spearman 0,88), ama oyuncular arası yayılım σ 0,27'den 0,40'a çıkıyor: bulanık çerçevenin açıklayamadığı fark oyunculara yükleniyor.
+
+**Sınırlar.** Yanlış pozitifler gürültü modelinde yok; GSR, 360'tan farklı bir yayın örneği; kalibrasyonu olmayan
+kareler 360 bozmasının yeniden üretmediği bir kapsam kaybı; 360 çerçevelerinin %23'ünde yakın kenar rastgele
+seçiliyor; 4 GB'lık ekran kartı yüzünden küçük modeller.
+
+![Senaryolara göre konum hatası](reports/figures/tr/16_cv_error.png)
+![Hata bütçesi](reports/figures/tr/18_cv_budget.png)
+![Pas modeline yayılım](reports/figures/tr/20_cv_propagation.png)
+
 ## Çalıştırma
+
+Bölüm 4, YOLO modellerini ana paketleri gören ama CUDA'lı torch ve Ultralytics içeren ayrı bir ortamda eğitiyor:
+
+```
+py -m venv --system-site-packages .venv-cv
+.venv-cv\Scripts\python -m pip install --ignore-installed --no-deps torch==2.9.1+cu126 torchvision==0.24.1+cu126 --index-url https://download.pytorch.org/whl/cu126
+.venv-cv\Scripts\python -m pip install ultralytics
+```
 
 ```
 py -m pip install --user -r requirements.txt
@@ -131,6 +185,15 @@ py -m src.futbol.run hazard_sens   # duyarlılık: kaybedenin duran topu geri ka
 py -m src.futbol.run metrica_download  # Metrica örnek verisi, data/raw/metrica/ altına
 py -m src.futbol.run pc_metrica    # Metrica paslarında hızlı/hızsız/pencereli alan kontrolü
 py -m src.futbol.run pc_press      # Metrica kayıplarından sonra topun çevresindeki kontrol
+py -m src.futbol.run gsr_download  # SoccerNet-GSR etiketleri + örnek kareler, data/raw/gsr/ altına (~4 GB)
+py -m src.futbol.run cv_export     # YOLO veri setleri
+.venv-cv\Scripts\python -m src.futbol.run cv_train_det   # dedektör (GPU, 4 GB kartta ~1,5 sa)
+.venv-cv\Scripts\python -m src.futbol.run cv_train_kp    # saha anahtar noktaları (GPU, ~1,7 sa)
+.venv-cv\Scripts\python -m src.futbol.run cv_infer       # valid ve testte tespit ve anahtar noktalar (~35 dk)
+py -m src.futbol.run cv_eval       # valid'de seçimler, testte hata bütçesi
+py -m src.futbol.run cv_noise
+py -m src.futbol.run cv_propagate  # 2 senaryo x 8 bozuk kopya (~2 sa)
+py -m src.futbol.run cv_bayes_noisy  # bozuk kopyayla Bayes modeli (~35 dk)
 py tools/make_notebooks.py         # notebooks/futbol_analizi.ipynb (TR), football_analysis.ipynb (EN)
 py -m pytest -q
 ```
@@ -140,4 +203,7 @@ py -m pytest -q
 Olay ve 360 verisi: [StatsBomb Open Data](https://github.com/statsbomb/open-data), kendi koşullarıyla kullanıldı; ham
 veri burada yeniden dağıtılmıyor. Bölüm 3'ün izleme ve olay verisi: [Metrica Sports örnek
 verisi](https://github.com/metrica-sports/sample-data), Metrica Sports'a teşekkürle; kod tarafından indiriliyor,
-burada yeniden dağıtılmıyor. Kod: [AGPL-3.0](LICENSE).
+burada yeniden dağıtılmıyor. Bölüm 4'ün yayın klipleri ve etiketleri: [SoccerNet-GSR](https://huggingface.co/datasets/SoccerNet/SN-GSR-2025),
+kendi koşullarıyla kullanıldı; kod yalnız etiketleri ve örnek kareleri indiriyor, bunlardan hiçbir şey (kare, kesit,
+klip) burada yeniden dağıtılmıyor ya da gösterilmiyor. Tespit ve anahtar nokta modelleri: [Ultralytics
+YOLO](https://github.com/ultralytics/ultralytics) (AGPL-3.0). Kod: [AGPL-3.0](LICENSE).

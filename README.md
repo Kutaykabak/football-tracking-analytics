@@ -11,7 +11,7 @@ extracted from broadcast video**.
 | 1 | Pass risk and value (StatsBomb 360) | done |
 | 2 | Counter-pressing after a turnover (survival analysis) | done |
 | 3 | Pitch control, and what is lost without player velocities | done |
-| 4 | Positions from broadcast video and how their error propagates | planned |
+| 4 | Positions from broadcast video and how their error propagates | done |
 
 ## Part 1: pass risk and value
 
@@ -114,7 +114,63 @@ matches.
 ![Pitch control with and without velocities](reports/figures/en/13_pitch_control.png)
 ![What each gap costs](reports/figures/en/14_pc_comparison.png)
 
+## Part 4: positions from broadcast video
+
+**Question.** 360 positions are themselves extracted from broadcast video. How accurately does a light pipeline of
+my own do this, and how much of its error reaches the Part 1 pass model?
+
+**Data.** [SoccerNet-GSR](https://huggingface.co/datasets/SoccerNet/SN-GSR-2025) (Game State Reconstruction): 30-second
+broadcast clips with every player's true pitch position, team, role and pitch-line labels. 57 training, 58 validation
+and 49 test clips; I used every 10th frame of training and validation and every 5th of test (15,975 frames). Frames
+are broadcast footage: they appear nowhere in this repository, the notebooks or the figures.
+
+**Pipeline.** Player detection with YOLO11n fine-tuned on GSR (player, goalkeeper, referee); calibration from 24 pitch
+keypoints found by a YOLO11n-pose model, image → pitch homography by RANSAC DLT; the foot point mapped onto the
+pitch; teams from torso colour (k-means per clip). Thresholds chosen on validation, test measured once, 95% intervals
+from a clip-clustered bootstrap.
+
+| Scenario (test, 49 clips) | Median error | 90th percentile | Missed players | Wrong team |
+|---|---|---|---|---|
+| A: perfect calibration + our detections | **0.20 m** (0.19–0.21) | 0.57 m | 6.9% | 1.6% |
+| B: full pipeline | 1.77 m (1.43–2.28) | 9.0 m | 39% | 1.7% |
+| C: true boxes + our calibration | 1.71 m | 9.2 m | 35% | |
+
+Nearly all of the error comes from calibration: it fails outright in 33% of frames, and where it works it pushes
+players near the camera 1.6 m away from it and far players 1.0 m towards it. Detection itself is not the problem.
+
+**Propagation.** A noise model fitted to these errors (a shift shared by the frame, individual error, depth bias,
+misses, team flips) corrupted the 360 frames of all passes 8 times per scenario; the Part 1 models trained on clean
+data then predicted the test matches.
+
+| Effect on Part 1 (mean of 8 copies) | A | B |
+|---|---|---|
+| Test log loss, gradient boosting (clean 0.194) | +0.016 | +0.094 |
+| Test AUC, gradient boosting | −0.010 | −0.067 |
+| Mean change in predicted probability | 2.3 points | 8.0 points |
+| Ranking of passers, Spearman (195 players) | 0.96 | 0.83 |
+| Top 20 that stay in the top 20 | 79% | 54% |
+
+With the full pipeline the loss is nearly four times what pitch control added in Part 3: position quality matters more than
+one more feature. Refitting the Bayesian model on a corrupted copy keeps the passer ranking close (Spearman 0.88) but widens the spread between players from σ 0.27 to 0.40: what the blurred frame no longer explains is credited to the players.
+
+**Limitations.** False positives are not in the noise model; GSR is a different sample of broadcasts from 360; frames
+with no calibration are a loss of coverage that the 360 corruption does not reproduce; the near touchline is drawn
+at random in 23% of 360 frames; small models because of a 4 GB graphics card.
+
+![Position error by scenario](reports/figures/en/16_cv_error.png)
+![Error budget](reports/figures/en/18_cv_budget.png)
+![Propagation to the pass model](reports/figures/en/20_cv_propagation.png)
+
 ## Run it
+
+Part 4 trains YOLO models in a separate environment that sees the main packages but has CUDA torch and
+Ultralytics:
+
+```
+py -m venv --system-site-packages .venv-cv
+.venv-cv\Scripts\python -m pip install --ignore-installed --no-deps torch==2.9.1+cu126 torchvision==0.24.1+cu126 --index-url https://download.pytorch.org/whl/cu126
+.venv-cv\Scripts\python -m pip install ultralytics
+```
 
 ```
 py -m pip install --user -r requirements.txt
@@ -132,6 +188,15 @@ py -m src.futbol.run hazard_sens   # sensitivity: loser's set pieces count as re
 py -m src.futbol.run metrica_download  # Metrica sample data into data/raw/metrica/
 py -m src.futbol.run pc_metrica    # pitch control with/without velocities and window on Metrica passes
 py -m src.futbol.run pc_press      # control around the ball after Metrica losses
+py -m src.futbol.run gsr_download  # SoccerNet-GSR labels + sampled frames into data/raw/gsr/ (~4 GB)
+py -m src.futbol.run cv_export     # YOLO datasets
+.venv-cv\Scripts\python -m src.futbol.run cv_train_det   # detector (GPU, ~1.5 h on a 4 GB card)
+.venv-cv\Scripts\python -m src.futbol.run cv_train_kp    # pitch keypoints (GPU, ~1.7 h)
+.venv-cv\Scripts\python -m src.futbol.run cv_infer       # detections and keypoints on valid and test (~35 min)
+py -m src.futbol.run cv_eval       # selections on valid, error budget on test
+py -m src.futbol.run cv_noise
+py -m src.futbol.run cv_propagate  # 2 scenarios x 8 corrupted copies (~2 h)
+py -m src.futbol.run cv_bayes_noisy  # Bayesian refit on a corrupted copy (~35 min)
 py tools/make_notebooks.py         # notebooks/football_analysis.ipynb (EN), futbol_analizi.ipynb (TR)
 py -m pytest -q
 ```
@@ -141,4 +206,7 @@ py -m pytest -q
 Event and 360 data: [StatsBomb Open Data](https://github.com/statsbomb/open-data), used under its terms; the raw
 data is not redistributed here. Tracking and event data for Part 3: [Metrica Sports sample
 data](https://github.com/metrica-sports/sample-data), with thanks to Metrica Sports; it is downloaded by the code and
-not redistributed here. Code: [AGPL-3.0](LICENSE).
+not redistributed here. Broadcast clips and labels for Part 4: [SoccerNet-GSR](https://huggingface.co/datasets/SoccerNet/SN-GSR-2025),
+used under its terms; only labels and sampled frames are downloaded by the code, and nothing from it (frames, crops,
+clips) is redistributed or shown here. Detection and keypoint models: [Ultralytics YOLO](https://github.com/ultralytics/ultralytics)
+(AGPL-3.0). Code: [AGPL-3.0](LICENSE).

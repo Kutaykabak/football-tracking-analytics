@@ -91,3 +91,28 @@ def test_readme_part3_section():
     for name, head in (("README.md", "Part 3"), ("README.tr.md", "Bölüm 3")):
         text = (ROOT / name).read_text(encoding="utf-8")
         assert head in text and "Metrica" in text
+
+
+def _part4_source() -> str:
+    return (ROOT / "tools" / "notebook_cells_part4.py").read_text(encoding="utf-8")
+
+
+def _md4() -> str:
+    from notebook_cells_part4 import CELLS_PART4
+    return " ".join(" ".join(b["tr"].split() + b["en"].split()) for k, b in CELLS_PART4 if k == "md")
+
+
+def test_part4_no_images():
+    src = _part4_source()
+    for banned in ("imread", "Image.open", "img1", "data/raw/gsr"):
+        assert banned not in src, banned
+
+
+def test_part4_states_limits():
+    md = _md4()
+    assert "Sınırlar" in md and "Limitations" in md
+    assert "yanlış pozitif" in md.lower() and "false positive" in md.lower()
+    assert "GSR" in md
+    for name, head in (("README.md", "Part 4"), ("README.tr.md", "Bölüm 4")):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert head in text and "SoccerNet" in text

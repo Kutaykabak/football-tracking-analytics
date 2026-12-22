@@ -17,13 +17,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 from notebook_cells import CELLS  # noqa: E402
 from notebook_cells_part2 import CELLS_PART2  # noqa: E402
 from notebook_cells_part3 import CELLS_PART3  # noqa: E402
+from notebook_cells_part4 import CELLS_PART4  # noqa: E402
 
 
 def build(lang: str) -> nbf.NotebookNode:
     nb = nbf.v4.new_notebook()
     nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
     cells = [nbf.v4.new_code_cell(f'LANG = "{lang}"')]
-    for kind, body in CELLS + CELLS_PART2 + CELLS_PART3:
+    for kind, body in CELLS + CELLS_PART2 + CELLS_PART3 + CELLS_PART4:
         if kind == "md":
             cells.append(nbf.v4.new_markdown_cell(body[lang].strip()))
         else:

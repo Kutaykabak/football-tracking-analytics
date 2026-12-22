@@ -553,6 +553,7 @@ def propagation_plot(table: pd.DataFrame, lang: str = "tr"):
         ax.set_yticks(np.arange(len(measures))[::-1], lab)
         ax.set_xlabel(L[key], color=INK2)
     axes[0].set_title(L["pp_title"], color=INK, loc="left", fontsize=10)
-    axes[2].legend(frameon=False, fontsize=8, loc="lower right")
-    fig.tight_layout()
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, frameon=False, fontsize=8, loc="upper right", ncol=len(scen))
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
     return fig
