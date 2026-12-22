@@ -98,8 +98,15 @@ def _train(task: str, data: Path, model: str, epochs: int, imgsz: int, name: str
 
     for size in [s for s in (1280, 960, 640) if s <= imgsz]:
         try:
-            res = YOLO(model).train(data=str(data), epochs=epochs, imgsz=size, batch=batch, patience=patience, seed=SEED,
-                                    project="runs", name=f"{name}_{size}", exist_ok=True, workers=2, plots=False)
+            last = next(Path("runs").rglob(f"{name}_{size}/weights/last.pt"), None)
+            if last is not None and not (WEIGHTS / f"{name}.pt").exists():
+                # Yarıda kalmış eğitim (bilgisayar kapandı vb.): son kayıt noktasından aynı ayarlarla devam
+                print(f"{name}: {last} kaydından devam ediliyor", flush=True)
+                res = YOLO(str(last)).train(resume=True)
+            else:
+                res = YOLO(model).train(data=str(data), epochs=epochs, imgsz=size, batch=batch, patience=patience,
+                                        seed=SEED, project="runs", name=f"{name}_{size}", exist_ok=True, workers=2,
+                                        plots=False)
             best = Path(res.save_dir) / "weights" / "best.pt"
             WEIGHTS.mkdir(parents=True, exist_ok=True)
             shutil.copy2(best, WEIGHTS / f"{name}.pt")
