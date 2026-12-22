@@ -111,3 +111,13 @@ def test_depth_bias_moves_away_from_near_side():
     out = corrupt_frame(f, _model(depth_bias=np.full(3, 6.8)), np.random.default_rng(0))
     y = [p["location"][1] for p in out["freeze_frame"] if not p["actor"]][0]
     assert y == pytest.approx(38.0)  # yakın kenar y = 0, 6,8 m = 8 yarda uzağa
+
+
+def test_fit_noise_excludes_failed_calibration_frames():
+    errs, frames = _simulate(n_frames=600, seed=1)
+    failed = frames.frame < 200
+    frames.loc[failed, "calib_ok"] = False
+    bad = errs.frame < 200
+    errs.loc[bad, ["matched", "e_along", "e_depth", "team_ok"]] = [False, np.nan, np.nan, np.nan]
+    m = fit_noise(errs, frames)
+    assert m.p_miss == pytest.approx([0.1, 0.2, 0.4], abs=0.06)

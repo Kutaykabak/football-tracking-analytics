@@ -44,6 +44,10 @@ def fit_noise(errors: pd.DataFrame, frames: pd.DataFrame | None = None) -> Noise
     """Moment yöntemi: dilim başına derinlik sapması ve kare içi (bireysel) kovaryans; kare ortalamalarından ortak
     kovaryans; dilim başına kaçırma; tek takım değişimi oranı."""
     nb = len(BINS)
+    if frames is not None and "calib_ok" in frames:
+        # Kalibrasyonu kurulamayan karelerde hiç konum yok: oyuncu düzeyinde kaçırma sayılmaz, kapsam kaybıdır
+        ok = frames.loc[frames.calib_ok.astype(bool), ["clip", "frame"]]
+        errors = errors.merge(ok, on=["clip", "frame"], how="inner")
     m = errors[errors.matched].copy()
     bias = np.array([m.loc[m.depth_bin == b, "e_depth"].mean() if (m.depth_bin == b).any() else 0.0
                      for b in range(nb)])
