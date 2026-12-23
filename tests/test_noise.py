@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.futbol.noise import NoiseModel, corrupt_frame, fit_noise, near_side_360
+from src.futbol.noise import NoiseModel, corrupt_frame, fit_noise, near_side_360, sample_errors
 
 
 def _simulate(n_frames=4000, n_players=8, seed=0):
@@ -121,3 +121,38 @@ def test_fit_noise_excludes_failed_calibration_frames():
     errs.loc[bad, ["matched", "e_along", "e_depth", "team_ok"]] = [False, np.nan, np.nan, np.nan]
     m = fit_noise(errs, frames)
     assert m.p_miss == pytest.approx([0.1, 0.2, 0.4], abs=0.06)
+
+
+def _heavy(n_frames=3000, n_players=8, seed=4):
+    """Ağır kuyruklu hata: karelerin %15'inde homografi bozuk (büyük ortak kayma), bireysel hata t(3)."""
+    rng = np.random.default_rng(seed)
+    rows, frames = [], []
+    for f in range(n_frames):
+        sh = rng.normal(0, 6.0, 2) if rng.random() < 0.15 else rng.normal(0, 0.3, 2)
+        for _ in range(n_players):
+            b = int(rng.integers(3))
+            e = sh + 0.4 * rng.standard_t(3, 2) + [0, 0.5 * b]
+            rows.append({"clip": f"c{f % 40}", "frame": f, "matched": True, "e_along": e[0], "e_depth": e[1],
+                         "depth": 10.0 + 20 * b, "depth_bin": b, "team_ok": True})
+        frames.append({"clip": f"c{f % 40}", "frame": f, "calib_ok": True})
+    return pd.DataFrame(rows), pd.DataFrame(frames)
+
+
+def test_noise_model_reproduces_heavy_tailed_quantiles():
+    errs, frames = _heavy()
+    m = fit_noise(errs, frames)
+    rng = np.random.default_rng(0)
+    bins = errs.groupby("frame").depth_bin.apply(np.array).to_list()
+    sim = np.concatenate([sample_errors(m, b, rng) for b in bins])
+    r_data, r_sim = np.hypot(errs.e_along, errs.e_depth), np.hypot(sim[:, 0], sim[:, 1])
+    for q in (0.5, 0.9):
+        assert np.quantile(r_sim, q) == pytest.approx(np.quantile(r_data, q), rel=0.15), q
+
+
+def test_empirical_pools_survive_json():
+    m = fit_noise(*_heavy(n_frames=200))
+    again = NoiseModel.from_json(json.loads(json.dumps(m.to_json())))
+    a = sample_errors(m, np.array([0, 1, 2]), np.random.default_rng(1))
+    b = sample_errors(again, np.array([0, 1, 2]), np.random.default_rng(1))
+    assert np.allclose(a, b, atol=1e-3)  # havuzlar 0,1 mm hassasiyetle saklanıyor
+

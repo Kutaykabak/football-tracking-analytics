@@ -131,3 +131,23 @@ def test_build_h_own_uses_tracker():
     H = build_h("own", pd.DataFrame(rows), conf_min=0.5)
     assert H[("c", 1)] is not None and H[("c", 6)] is H[("c", 1)] and H[("c", 101)] is None
     assert np.abs(apply_h(H[("c", 1)], img[:3]) - KP_XY[:3]).max() < 1e-6
+
+
+def test_depth_error_signed_beyond_near_line():
+    gt = _gt(5, [("player", "left", 0, 23)])  # py = 33: yakın kenardan (y = 34) 1 m içeride
+    pred = _pred(5, [(0, 23)])
+    shift = np.array([[1, 0, 0], [0, 1, 4.0], [0, 0, 1]])  # tahmin y = 37: yakın kenarın 3 m dışında
+    err, _ = errors_table(gt, pred, {("c", 5): shift}, "B")
+    r = err.iloc[0]
+    assert r.matched and r.depth == pytest.approx(1.0)
+    assert r.e_depth == pytest.approx(-4.0)  # kameraya doğru 4 m (mutlak değer +2 verirdi)
+
+
+def test_fp_rate_counts_only_calibrated_frames():
+    from src.futbol.cv_eval import _metrics
+
+    err = pd.DataFrame([{"matched": True, "e_along": 0.0, "e_depth": 0.0, "team_ok": True}])
+    frames = pd.DataFrame([{"n_pred": 2, "n_fp": 1, "n_ref_conf": 0, "calib_ok": True},
+                           {"n_pred": 8, "n_fp": 0, "n_ref_conf": 0, "calib_ok": False}])
+    assert _metrics(err, frames)["fp_rate"] == pytest.approx(0.5)
+

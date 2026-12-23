@@ -45,8 +45,8 @@ def near_sign(foot_v, py) -> int:
 
 
 def depth_of(py, sign: int):
-    """Kameraya yakın kenar çizgisinden uzaklık (m)."""
-    return np.abs(np.asarray(py, float) - HALF_W * sign)
+    """Kameraya yakın kenar çizgisinden işaretli uzaklık (m): saha içi ≥ 0, yakın kenarın dışı < 0."""
+    return HALF_W - sign * np.asarray(py, float)
 
 
 def depth_bin(depth) -> int:
@@ -86,7 +86,7 @@ def errors_table(gt: pd.DataFrame, pred: pd.DataFrame, H: dict, scenario: str,
         p = pred_groups.get((clip, frame), pred.iloc[:0]).reset_index(drop=True)
         sign = signs.get(clip, 1)
         calib_ok = H.get((clip, frame)) is not None
-        gt_depth = depth_of(players.py, sign)
+        gt_depth = np.clip(depth_of(players.py, sign), 0, None)  # GT çizginin az dışındaysa ilk dilime
         matched_gt: dict[int, int] = {}
         n_ref = 0
         if calib_ok and len(p):
@@ -132,13 +132,14 @@ def _metrics(err: pd.DataFrame, frames: pd.DataFrame) -> dict:
     m = err[err.matched]
     e = np.hypot(m.e_along, m.e_depth)
     n_pred = frames.n_pred.sum()
+    n_pred_cal = frames.loc[frames.calib_ok.astype(bool), "n_pred"].sum()  # yanlış pozitif yalnız kalibreli karede
     team = err.team_ok.dropna().astype(float)
     return {
         "median_error_m": float(np.median(e)) if len(e) else np.nan,
         "mean_error_m": float(e.mean()) if len(e) else np.nan,
         "p90_error_m": float(np.quantile(e, 0.9)) if len(e) else np.nan,
         "miss_rate": float(1 - err.matched.mean()) if len(err) else np.nan,
-        "fp_rate": float(frames.n_fp.sum() / n_pred) if n_pred else np.nan,
+        "fp_rate": float(frames.n_fp.sum() / n_pred_cal) if n_pred_cal else np.nan,
         "ref_conf_rate": float(frames.n_ref_conf.sum() / n_pred) if n_pred else np.nan,
         "wrong_team": float(1 - team.mean()) if len(team) else np.nan,
         "calib_fail": float(1 - frames.calib_ok.mean()) if len(frames) else np.nan,
