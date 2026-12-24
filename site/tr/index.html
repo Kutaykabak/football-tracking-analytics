@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="../style.css?v=1">
+<link rel="stylesheet" href="../style.css?v=2">
 </head>
 <body>
 <div class="wrap">
@@ -28,7 +28,7 @@
   <figure class="stage" aria-labelledby="pitch-caption">
     <div class="pitch-box" id="pitch" style="aspect-ratio: 105 / 68">
       <canvas aria-hidden="true"></canvas>
-      <svg role="img" aria-label="Türkiye'nin Gürcistan maçındaki bir pası için alan kontrolü haritası"></svg>
+      <svg role="img" aria-label="Arda Güler'in Gürcistan'a attığı golden önceki pas anında alan kontrolü"></svg>
     </div>
     <div class="controls">
       <div class="seg" id="mode" role="group" aria-label="Oyuncu konumlarının kaynağı">
@@ -46,10 +46,13 @@
       <span>kesikli çizgi: yayın kamerasının gösterdiği alan</span>
     </div>
     <figcaption class="prose" id="pitch-caption">
-      <p>Euro 2024, Türkiye–Gürcistan, 47. dakika: Samet Akaydın topu ileri oynuyor (halka içinde). Noktalar
-        StatsBomb'un 360 çerçevesi, yani o anda yayında görünen oyuncular. Renk alan kontrolü (bölüm 3): sahanın her
-        noktası için oraya atılan topu büyük olasılıkla hangi takımın alacağı. Diğer iki düğme oyuncuları gerçek yayın
+      <p>Euro 2024, Türkiye 3–1 Gürcistan, 65. dakika. Kaan Ayhan (halka içinde) sağda Arda Güler'i buluyor; Arda
+        topu içeri sürüyor (kesikli çizgi) ve ceza sahası dışından uzak köşeye kıvırıyor. Noktalar pas anındaki
+        StatsBomb 360 çerçevesi, yani yayında görünen oyuncular. Renk alan kontrolü (bölüm 3): sahanın her noktası
+        için oraya atılan topu büyük olasılıkla hangi takımın alacağı. Diğer iki düğme oyuncuları gerçek yayın
         kliplerinde ölçtüğüm hatalarla kaydırıyor (bölüm 4) ve haritayı tarayıcınızda yeniden hesaplıyor.</p>
+      <p class="watch"><a href="https://www.uefa.com/euro2024/news/028e-1b29ce033a7b-f0319eea90ab-1000--turkiye-3-1-georgia-arda-guler-thunderbolt-lights-up-thr/">Golü UEFA'nın resmî özetinde izleyin</a>, sonra aynı ana verinin içinden
+        bakın.</p>
     </figcaption>
   </figure>
 
@@ -118,6 +121,30 @@
         tahmin edildi.</p>
     </div>
     <div class="full">
+      <h3 class="anim-title">Bir gol, saniye saniye</h3>
+      <p class="prose anim-text">Metrica'nın ilk örnek maçı, 60. dakika civarı: ev sahibi (kırmızı) topu geri kazanıyor
+        ve dört pasla golü buluyor. Burada her oyuncu saniyede 25 kez izleniyor, yani alan kontrolü hızları da
+        kullanabiliyor. 360 verisinin elindekini görmek için hızsız sürüme geçin.</p>
+      <div class="pitch-box anim" id="metrica" style="aspect-ratio: 105 / 68">
+        <canvas aria-hidden="true"></canvas>
+        <svg role="img" aria-label="Metrica atağında saniye saniye alan kontrolü"></svg>
+      </div>
+      <div class="controls">
+        <button type="button" class="btn" id="m-play">Oynat</button>
+        <input type="range" id="m-range" min="0" max="0" value="0" step="1" aria-label="Atağın anı">
+        <div class="seg" id="m-mode" role="group" aria-label="Alan kontrolü sürümü">
+          <button type="button" data-kind="vel" aria-pressed="true">Hızlarla</button>
+          <button type="button" data-kind="novel" aria-pressed="false">Hızsız</button>
+        </div>
+      </div>
+      <p class="readout" id="m-label" aria-live="off"></p>
+      <div class="legend">
+        <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="var(--att)"/></svg>hücum eden takım</span>
+        <span><svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" fill="var(--def)"/></svg>savunan takım</span>
+        <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/></svg>top</span>
+      </div>
+    </div>
+    <div class="full">
       <div class="chart" id="chart-pc"></div>
     </div>
     <div class="prose after">
@@ -173,7 +200,7 @@
       <a href="https://github.com/ultralytics/ultralytics">Ultralytics YOLO</a>.</p>
   </footer>
 </div>
-<script src="../data.js?v=1"></script>
-<script src="../app.js?v=1"></script>
+<script src="../data.js?v=2"></script>
+<script src="../app.js?v=2"></script>
 </body>
 </html>

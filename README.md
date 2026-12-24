@@ -214,7 +214,7 @@ py -m pytest -q
 Event and 360 data: [StatsBomb Open Data](https://github.com/statsbomb/open-data), used under its terms; the raw
 data is not redistributed here. Tracking and event data for Part 3: [Metrica Sports sample
 data](https://github.com/metrica-sports/sample-data), with thanks to Metrica Sports; it is downloaded by the code and
-not redistributed here. Broadcast clips and labels for Part 4: [SoccerNet-GSR](https://huggingface.co/datasets/SoccerNet/SN-GSR-2025),
+not redistributed here, apart from a 13-second excerpt of player positions animated on the web page. Broadcast clips and labels for Part 4: [SoccerNet-GSR](https://huggingface.co/datasets/SoccerNet/SN-GSR-2025),
 used under its terms; only labels and sampled frames are downloaded by the code, and nothing from it (frames, crops,
 clips) is redistributed or shown here. Detection and keypoint models: [Ultralytics YOLO](https://github.com/ultralytics/ultralytics)
 (AGPL-3.0). Code: [AGPL-3.0](LICENSE).

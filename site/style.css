@@ -164,3 +164,10 @@ footer p { margin: 8px 0 0; max-width: 46rem; }
 }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.watch { font-weight: 500; }
+.anim-title { margin-top: 44px; }
+.anim-text { margin-top: 10px; }
+.pitch-box.anim { margin-top: 20px; }
+#m-range { flex: 1 1 220px; accent-color: var(--ink); }
+@media (min-width: 721px) { .part .full .anim-title, .part .full .anim-text { margin-left: 104px; } }

@@ -18,6 +18,10 @@
       budgetAxis: "Median position error of matched players (m), 95% interval, 49 test clips",
       scen: { A: "A: perfect calibration", B: "B: full pipeline", C: "C: true boxes, our calibration" },
       gap: "Türkiye",
+      play: "Play", pause: "Pause",
+      metricaEvent: (e) => ({ PASS: "pass", "BALL LOST": "ball lost", RECOVERY: "ball won", SHOT: "shot, goal",
+        "SET PIECE": "set piece", "CHALLENGE": "challenge" }[e.type] || e.type.toLowerCase()) +
+        (e.att ? " (red, attacking team)" : " (blue)"),
     },
     tr: {
       controlShare: (p) => `Kameranın gösterdiği alanda topa önce Türkiye'nin ulaşacağı kısım: <strong>%${p}</strong>.`,
@@ -33,6 +37,10 @@
       budgetAxis: "Eşleşen oyuncuların medyan konum hatası (m), %95 aralık, 49 test klibi",
       scen: { A: "A: kusursuz kalibrasyon", B: "B: tam hat", C: "C: gerçek kutular, bizim kalibrasyon" },
       gap: "Türkiye",
+      play: "Oynat", pause: "Durdur",
+      metricaEvent: (e) => ({ PASS: "pas", "BALL LOST": "top kaybı", RECOVERY: "top kazanıldı", SHOT: "şut, gol",
+        "SET PIECE": "duran top", "CHALLENGE": "ikili mücadele" }[e.type] || e.type.toLowerCase()) +
+        (e.att ? " (kırmızı, hücum eden takım)" : " (mavi)"),
     },
   }[LANG];
   const TEAM_TR = {
@@ -152,6 +160,34 @@
     }
   }
 
+  function palette() {
+    const parse = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    return { a: parse(css("--att")), b: parse(css("--def")), m: parse(css("--mid")) };
+  }
+
+  function colourWith(pal, p) {
+    const t = Math.abs(p - 0.5) * 2, end = p >= 0.5 ? pal.a : pal.b;
+    return pal.m.map((v, i) => Math.round(v + (end[i] - v) * Math.pow(t, 0.8)));
+  }
+
+  function drawPlayers(g, players, opts = {}) {
+    for (const p of players) {
+      const fill = p.att ? "var(--att)" : "var(--def)";
+      const common = { fill, stroke: "var(--paper)", "stroke-width": 0.35 };
+      if (p.att) el("circle", { cx: p.x, cy: p.y, r: 1.25, ...common }, g);
+      else el("rect", { x: p.x - 1.1, y: p.y - 1.1, width: 2.2, height: 2.2, ...common }, g);
+      if (p.gk) el("circle", { cx: p.x, cy: p.y, r: 2.0, fill: "none", stroke: fill, "stroke-width": 0.3 }, g);
+      if (p.actor && !opts.noActor) el("circle", { cx: p.x, cy: p.y, r: 2.1, fill: "none", stroke: "var(--ink)", "stroke-width": 0.45 }, g);
+    }
+  }
+
+  function arrowDefs(svg, id) {
+    const defs = el("defs", {}, svg);
+    const mk = el("marker", { id, viewBox: "0 0 6 6", refX: 5, refY: 3, markerWidth: 5, markerHeight: 5,
+      orient: "auto" }, defs);
+    el("path", { d: "M0,0 L6,3 L0,6 z", fill: "var(--ink)" }, mk);
+  }
+
   function heroInit() {
     const box = document.getElementById("pitch");
     if (!box || !D) return;
@@ -164,13 +200,6 @@
     const buttons = [...document.querySelectorAll("#mode button")];
     let mode = "clean", seed = 1;
 
-    function colour(p) {
-      const parse = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-      const a = parse(css("--att")), b = parse(css("--def")), m = parse(css("--mid"));
-      const t = Math.abs(p - 0.5) * 2, end = p >= 0.5 ? a : b;
-      return m.map((v, i) => Math.round(v + (end[i] - v) * Math.pow(t, 0.8)));
-    }
-
     function render() {
       let frame = H, info = null;
       if (mode !== "clean") {
@@ -178,11 +207,11 @@
         frame = info.frame;
       }
       const pc = pitchControl(frame.players, frame.ball);
-      const img = ctx.createImageData(NX, NY);
+      const img = ctx.createImageData(NX, NY), pal = palette();
       let inside = 0, att = 0;
       for (let j = 0; j < NY; j++) {
         for (let i = 0; i < NX; i++) {
-          const v = pc[j * NX + i], [r, g, b] = colour(v), o = (j * NX + i) * 4;
+          const v = pc[j * NX + i], [r, g, b] = colourWith(pal, v), o = (j * NX + i) * 4;
           const x = (i + 0.5) * LEN / NX, y = (j + 0.5) * WID / NY, isIn = inPoly(x, y, vis);
           if (isIn) { inside++; if (v > 0.5) att++; }
           img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = isIn ? 235 : 0;  // kameranın görmediği yerde oyuncular bilinmiyor
@@ -193,26 +222,21 @@
       const g = el("g", { class: "dyn" }, svg);
       el("polygon", { points: vis.map((p) => p.join(",")).join(" "), fill: "none", stroke: "var(--ink-2)",
         "stroke-width": 0.3, "stroke-dasharray": "1.2 0.8" }, g);
-      el("line", { x1: frame.ball[0], y1: frame.ball[1], x2: H.end[0], y2: H.end[1], stroke: "var(--ink)",
-        "stroke-width": 0.45, "marker-end": "url(#arrow)" }, g);
-      for (const p of frame.players) {
-        const fill = p.att ? "var(--att)" : "var(--def)";
-        const common = { fill, stroke: "var(--paper)", "stroke-width": 0.35 };
-        if (p.att) el("circle", { cx: p.x, cy: p.y, r: 1.25, ...common }, g);
-        else el("rect", { x: p.x - 1.1, y: p.y - 1.1, width: 2.2, height: 2.2, ...common }, g);
-        if (p.gk) el("circle", { cx: p.x, cy: p.y, r: 2.0, fill: "none", stroke: fill, "stroke-width": 0.3 }, g);
-        if (p.actor) el("circle", { cx: p.x, cy: p.y, r: 2.1, fill: "none", stroke: "var(--ink)", "stroke-width": 0.45 }, g);
+      const line = { stroke: "var(--ink)", "stroke-width": 0.45, fill: "none" };
+      el("line", { x1: frame.ball[0], y1: frame.ball[1], x2: H.end[0], y2: H.end[1], ...line, "marker-end": "url(#arrow)" }, g);
+      if (H.shot) {
+        el("line", { x1: H.end[0], y1: H.end[1], x2: H.shot[0][0], y2: H.shot[0][1], ...line, "stroke-dasharray": "0.9 0.7" }, g);
+        el("line", { x1: H.shot[0][0], y1: H.shot[0][1], x2: H.shot[1][0], y2: H.shot[1][1], ...line,
+          "stroke-width": 0.6, "marker-end": "url(#arrow)" }, g);
       }
+      drawPlayers(g, frame.players);
       const share = Math.round((100 * att) / Math.max(inside, 1));
       readout.innerHTML = L.controlShare(share) + " " +
         (info ? L.moved(fmt(info.med, 1), info.miss, info.flip) : L.clean);
     }
 
     svg.setAttribute("viewBox", `0 0 ${LEN} ${WID}`);
-    const defs = el("defs", {}, svg);
-    const mk = el("marker", { id: "arrow", viewBox: "0 0 6 6", refX: 5, refY: 3, markerWidth: 5, markerHeight: 5,
-      orient: "auto" }, defs);
-    el("path", { d: "M0,0 L6,3 L0,6 z", fill: "var(--ink)" }, mk);
+    arrowDefs(svg, "arrow");
     drawPitchLines(svg);
     buttons.forEach((b) => b.addEventListener("click", () => {
       mode = b.dataset.mode;
@@ -223,6 +247,61 @@
     again.addEventListener("click", () => { seed++; render(); });
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
     render();
+  }
+
+  // ---------- Metrica atağı (önceden hesaplanmış alan kontrolü) ----------
+  function metricaInit() {
+    const box = document.getElementById("metrica");
+    if (!box || !D || !D.metrica) return;
+    const M = D.metrica, [nx, ny] = M.grid, cells = nx * ny;
+    const dec = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const grids = { vel: dec(M.pc_vel), novel: dec(M.pc_novel) };
+    const canvas = box.querySelector("canvas"), svg = box.querySelector("svg");
+    canvas.width = nx; canvas.height = ny;
+    const ctx = canvas.getContext("2d");
+    svg.setAttribute("viewBox", `0 0 ${LEN} ${WID}`);
+    drawPitchLines(svg);
+    const play = document.getElementById("m-play"), range = document.getElementById("m-range");
+    const label = document.getElementById("m-label"), seg = [...document.querySelectorAll("#m-mode button")];
+    range.max = String(M.frames.length - 1);
+    let i = 0, kind = "vel", timer = null;
+
+    function draw() {
+      const f = M.frames[i], img = ctx.createImageData(nx, ny), pal = palette(), g0 = grids[kind];
+      for (let k = 0; k < cells; k++) {
+        const [r, g, b] = colourWith(pal, g0[i * cells + k] / 255), o = k * 4;
+        img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 235;
+      }
+      ctx.putImageData(img, 0, 0);
+      svg.querySelectorAll(".dyn").forEach((n) => n.remove());
+      const g = el("g", { class: "dyn" }, svg);
+      drawPlayers(g, f.p.map(([x, y, att, gk]) => ({ x, y, att: !!att, gk: !!gk })));
+      if (f.ball) el("circle", { cx: f.ball[0], cy: f.ball[1], r: 0.8, fill: "var(--paper)", stroke: "var(--ink)",
+        "stroke-width": 0.35 }, g);
+      const ev = M.events.filter((e) => e.t <= f.t + 1e-6).pop();
+      label.innerHTML = `<strong>${fmt(f.t, 1)} s</strong> ` + (ev ? L.metricaEvent(ev) : "");
+      range.value = String(i);
+    }
+
+    function stop() { clearInterval(timer); timer = null; play.textContent = L.play; }
+    play.addEventListener("click", () => {
+      if (timer) return stop();
+      if (i >= M.frames.length - 1) i = 0;
+      play.textContent = L.pause;
+      timer = setInterval(() => {
+        if (i >= M.frames.length - 1) return stop();
+        i++; draw();
+      }, 1000 / M.fps);
+    });
+    range.addEventListener("input", () => { stop(); i = +range.value; draw(); });
+    seg.forEach((b) => b.addEventListener("click", () => {
+      kind = b.dataset.kind;
+      seg.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      draw();
+    }));
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+    play.textContent = L.play;
+    draw();
   }
 
   // ---------- Grafik yardımcıları ----------
@@ -375,6 +454,7 @@
   }
 
   heroInit();
+  metricaInit();
   const charts = () => { part1(); part2(); part3(); part4(); };
   charts();
   let lastW = window.innerWidth, timer;

@@ -211,7 +211,7 @@ py -m pytest -q
 Olay ve 360 verisi: [StatsBomb Open Data](https://github.com/statsbomb/open-data), kendi koşullarıyla kullanıldı; ham
 veri burada yeniden dağıtılmıyor. Bölüm 3'ün izleme ve olay verisi: [Metrica Sports örnek
 verisi](https://github.com/metrica-sports/sample-data), Metrica Sports'a teşekkürle; kod tarafından indiriliyor,
-burada yeniden dağıtılmıyor. Bölüm 4'ün yayın klipleri ve etiketleri: [SoccerNet-GSR](https://huggingface.co/datasets/SoccerNet/SN-GSR-2025),
+burada yeniden dağıtılmıyor; yalnız web sayfasındaki canlandırma için 13 saniyelik bir oyuncu konumu kesiti var. Bölüm 4'ün yayın klipleri ve etiketleri: [SoccerNet-GSR](https://huggingface.co/datasets/SoccerNet/SN-GSR-2025),
 kendi koşullarıyla kullanıldı; kod yalnız etiketleri ve örnek kareleri indiriyor, bunlardan hiçbir şey (kare, kesit,
 klip) burada yeniden dağıtılmıyor ya da gösterilmiyor. Tespit ve anahtar nokta modelleri: [Ultralytics
 YOLO](https://github.com/ultralytics/ultralytics) (AGPL-3.0). Kod: [AGPL-3.0](LICENSE).

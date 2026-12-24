@@ -51,3 +51,42 @@ def test_nicknames_prefers_nickname_and_falls_back_to_name():
         {"player_name": "Pedro González López", "player_nickname": "Pedri"},
         {"player_name": "Aymeric Laporte", "player_nickname": None}]}]]
     assert nicknames(lineups) == {"Pedro González López": "Pedri", "Aymeric Laporte": "Aymeric Laporte"}
+
+
+def test_encode_grid_roundtrip():
+    import base64
+
+    from src.futbol.site_data import encode_grid
+
+    v = np.array([0.0, 0.25, 0.5, 1.0, 1.2, -0.1])
+    raw = np.frombuffer(base64.b64decode(encode_grid(v)), np.uint8)
+    assert raw.tolist() == [0, 64, 128, 255, 255, 0]
+
+
+def _track(n=40):
+    import pandas as pd
+
+    t = np.arange(n)
+    return pd.DataFrame({"period": 1, "time": t / 25,
+                         "H_1_x": 50 + 0.1 * t, "H_1_y": 30.0, "H_1_vx": 2.5, "H_1_vy": 0.0,
+                         "H_2_x": 5.0, "H_2_y": 34.0, "H_2_vx": 0.0, "H_2_vy": 0.0,
+                         "A_1_x": 70.0, "A_1_y": 40.0, "A_1_vx": 0.0, "A_1_vy": 0.0,
+                         "A_2_x": np.nan, "A_2_y": np.nan, "A_2_vx": np.nan, "A_2_vy": np.nan,
+                         "ball_x": 50 + 0.1 * t, "ball_y": 30.0}, index=pd.Index(1000 + t, name="frame"))
+
+
+def test_metrica_clip_samples_frames_and_mirrors():
+    from src.futbol.site_data import metrica_clip
+
+    tr = _track()
+    clip = metrica_clip(tr, shot_frame=1030, team="H", keepers={"H": "H_2", "A": "A_1"}, direction=1,
+                        before_s=1.0, after_s=0.2, step=5, nx=7, ny=5)
+    assert [f["t"] for f in clip["frames"]] == pytest.approx([-1.0, -0.8, -0.6, -0.4, -0.2, 0.0, 0.2])
+    f0 = clip["frames"][0]
+    assert len(f0["p"]) == 3  # NaN oyuncu yok
+    assert f0["p"][0] == [pytest.approx(50.5), pytest.approx(30.0), 1, 0]
+    assert f0["p"][1][3] == 1  # kaleci
+    assert len(clip["pc_vel"]) == len(clip["pc_novel"]) and clip["grid"] == [7, 5]
+    m = metrica_clip(tr, shot_frame=1030, team="H", keepers={"H": "H_2", "A": "A_1"}, direction=-1,
+                     before_s=1.0, after_s=0.2, step=5, nx=7, ny=5)
+    assert m["frames"][0]["p"][0][:2] == [pytest.approx(105 - 50.5), pytest.approx(68 - 30.0)]

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div class="wrap">
@@ -28,7 +28,7 @@
   <figure class="stage" aria-labelledby="pitch-caption">
     <div class="pitch-box" id="pitch" style="aspect-ratio: 105 / 68">
       <canvas aria-hidden="true"></canvas>
-      <svg role="img" aria-label="Pitch control map of Türkiye's pass against Georgia"></svg>
+      <svg role="img" aria-label="Pitch control at the pass before Arda Güler's goal against Georgia"></svg>
     </div>
     <div class="controls">
       <div class="seg" id="mode" role="group" aria-label="Player positions from">
@@ -46,10 +46,14 @@
       <span>dashed line: what the broadcast camera shows</span>
     </div>
     <figcaption class="prose" id="pitch-caption">
-      <p>Euro 2024, Türkiye against Georgia, 47th minute: Samet Akaydın plays the ball forward (circled). The dots are
-        StatsBomb's 360 frame, the players visible in the broadcast at that moment. The colour is pitch control
+      <p>Euro 2024, Türkiye 3–1 Georgia, 65th minute. Kaan Ayhan (circled) finds Arda Güler on the right; Arda
+        carries it inside (dashed line) and curls it into the far corner from outside the box. The dots are StatsBomb's
+        360 frame at the moment of the pass: the players visible in the broadcast. The colour is pitch control
         (part 3): for every spot, which team would most likely win a ball played there. The other two buttons move
-        the players by the errors I measured on real broadcast clips (part 4) and recompute the map in your browser.</p>
+        the players by the errors I measured on real broadcast clips (part 4) and recompute the map in your
+        browser.</p>
+      <p class="watch"><a href="https://www.uefa.com/euro2024/news/028e-1b29ce033a7b-f0319eea90ab-1000--turkiye-3-1-georgia-arda-guler-thunderbolt-lights-up-thr/">Watch the goal in UEFA's official highlights</a>, then come back to the same
+        moment in the data.</p>
     </figcaption>
   </figure>
 
@@ -119,6 +123,30 @@
         pitch control at the end point.</p>
     </div>
     <div class="full">
+      <h3 class="anim-title">A goal, second by second</h3>
+      <p class="prose anim-text">Metrica's first sample match, around the hour mark: the home side (red) win the ball
+        back and score after four passes. Here every player is tracked 25 times a second, so pitch control can use
+        their velocities. Switch to the version without velocities to see what 360 data has to work with.</p>
+      <div class="pitch-box anim" id="metrica" style="aspect-ratio: 105 / 68">
+        <canvas aria-hidden="true"></canvas>
+        <svg role="img" aria-label="Animated pitch control during a Metrica attack"></svg>
+      </div>
+      <div class="controls">
+        <button type="button" class="btn" id="m-play">Play</button>
+        <input type="range" id="m-range" min="0" max="0" value="0" step="1" aria-label="Moment in the attack">
+        <div class="seg" id="m-mode" role="group" aria-label="Pitch control version">
+          <button type="button" data-kind="vel" aria-pressed="true">With velocities</button>
+          <button type="button" data-kind="novel" aria-pressed="false">Without velocities</button>
+        </div>
+      </div>
+      <p class="readout" id="m-label" aria-live="off"></p>
+      <div class="legend">
+        <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="var(--att)"/></svg>attacking team</span>
+        <span><svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" fill="var(--def)"/></svg>defending team</span>
+        <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/></svg>ball</span>
+      </div>
+    </div>
+    <div class="full">
       <div class="chart" id="chart-pc"></div>
     </div>
     <div class="prose after">
@@ -174,7 +202,7 @@
       <a href="https://github.com/ultralytics/ultralytics">Ultralytics YOLO</a>.</p>
   </footer>
 </div>
-<script src="data.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="data.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
