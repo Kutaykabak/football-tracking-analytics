@@ -156,3 +156,30 @@ def test_empirical_pools_survive_json():
     b = sample_errors(again, np.array([0, 1, 2]), np.random.default_rng(1))
     assert np.allclose(a, b, atol=1e-3)  # havuzlar 0,1 mm hassasiyetle saklanıyor
 
+
+def _coupled(n_frames=3000, n_players=8, seed=5):
+    """Bozuk karelerde hem ortak kayma hem bireysel yayılım büyük, iyi karelerde ikisi de küçük."""
+    rng = np.random.default_rng(seed)
+    rows, frames = [], []
+    for f in range(n_frames):
+        bad = rng.random() < 0.2
+        sh, sd = (rng.normal(0, 5.0, 2), 3.0) if bad else (rng.normal(0, 0.1, 2), 0.15)
+        for _ in range(n_players):
+            b = int(rng.integers(3))
+            e = sh + rng.normal(0, sd, 2)
+            rows.append({"clip": f"c{f % 40}", "frame": f, "matched": True, "e_along": e[0], "e_depth": e[1],
+                         "depth": 10.0 + 20 * b, "depth_bin": b, "team_ok": True})
+        frames.append({"clip": f"c{f % 40}", "frame": f, "calib_ok": True})
+    return pd.DataFrame(rows), pd.DataFrame(frames)
+
+
+def test_noise_model_keeps_frame_quality_together():
+    errs, frames = _coupled()
+    m = fit_noise(errs, frames)
+    rng = np.random.default_rng(0)
+    bins = errs.groupby("frame").depth_bin.apply(np.array).to_list()
+    sim = np.concatenate([sample_errors(m, b, rng) for b in bins])
+    r_data, r_sim = np.hypot(errs.e_along, errs.e_depth), np.hypot(sim[:, 0], sim[:, 1])
+    for q in (0.25, 0.5, 0.9):
+        assert np.quantile(r_sim, q) == pytest.approx(np.quantile(r_data, q), rel=0.15), q
+
