@@ -121,7 +121,7 @@ my own do this, and how much of its error reaches the Part 1 pass model?
 
 **Data.** [SoccerNet-GSR](https://huggingface.co/datasets/SoccerNet/SN-GSR-2025) (Game State Reconstruction): 30-second
 broadcast clips with every player's true pitch position, team, role and pitch-line labels. 57 training, 58 validation
-and 49 test clips; I used every 10th frame of training and validation and every 5th of test (15,975 frames). Frames
+and 49 test clips from 9 matches (3 per split); I used every 10th frame of training and validation and every 5th of test (15,975 frames). Frames
 are broadcast footage: they appear nowhere in this repository, the notebooks or the figures.
 
 **Pipeline.** Player detection with YOLO11n fine-tuned on GSR (player, goalkeeper, referee); calibration from 24 pitch
@@ -129,31 +129,36 @@ keypoints found by a YOLO11n-pose model, image → pitch homography by RANSAC DL
 pitch; teams from torso colour (k-means per clip). Thresholds chosen on validation, test measured once, 95% intervals
 from a clip-clustered bootstrap.
 
-| Scenario (test, 49 clips) | Median error | 90th percentile | Missed players | Wrong team |
+| Scenario (test, 49 clips, 3 matches) | Median error | 90th percentile | Missed players | Wrong team |
 |---|---|---|---|---|
-| A: perfect calibration + our detections | **0.20 m** (0.19–0.21) | 0.57 m | 6.9% | 1.6% |
-| B: full pipeline | 1.77 m (1.43–2.28) | 9.0 m | 39% | 1.7% |
-| C: true boxes + our calibration | 1.71 m | 9.2 m | 35% | |
+| A: perfect calibration + our detections | **0.20 m** (0.19–0.21) | 0.58 m | 6.9% | 1.6% |
+| B: full pipeline | 1.78 m (1.43–2.29) | 9.0 m | 39% | 1.7% |
+| C: true boxes + our calibration | 1.71 m | 9.3 m | 35% | |
 
 Nearly all of the error comes from calibration: it fails outright in 33% of frames, and where it works it pushes
-players near the camera 1.6 m away from it and far players 1.0 m towards it. Detection itself is not the problem.
+players near the camera 1.5 m away from it and far players 1.0 m towards it. Detection itself is not the problem.
 
-**Propagation.** A noise model fitted to these errors (a shift shared by the frame, individual error, depth bias,
-misses, team flips) corrupted the 360 frames of all passes 8 times per scenario; the Part 1 models trained on clean
-data then predicted the test matches.
+**Propagation.** A noise model built from these errors corrupted the 360 frames of all passes 8 times per
+scenario: each 360 frame borrows a measured calibrated frame's shared shift and individual deviations (by depth band),
+plus misses and team flips. The errors are too heavy-tailed for a normal distribution, so measured frames are
+resampled; the model reproduces the measured error quantiles. The Part 1 models trained on clean data then predicted
+the test matches from the corrupted frames.
 
 | Effect on Part 1 (mean of 8 copies) | A | B |
 |---|---|---|
-| Test log loss, gradient boosting (clean 0.194) | +0.016 | +0.094 |
-| Test AUC, gradient boosting | −0.010 | −0.067 |
-| Mean change in predicted probability | 2.3 points | 8.0 points |
-| Ranking of passers, Spearman (195 players) | 0.96 | 0.83 |
-| Top 20 that stay in the top 20 | 79% | 54% |
+| Test log loss, gradient boosting (clean 0.194) | +0.016 | +0.057 |
+| Test AUC, gradient boosting | −0.010 | −0.039 |
+| Mean change in predicted probability | 2.2 points | 5.4 points |
+| Ranking of passers, Spearman (195 players) | 0.97 | 0.89 |
+| Top 20 that stay in the top 20 | 78% | 68% |
 
-With the full pipeline the loss is nearly four times what pitch control added in Part 3: position quality matters more than
-one more feature. Refitting the Bayesian model on a corrupted copy keeps the passer ranking close (Spearman 0.88) but widens the spread between players from σ 0.27 to 0.40: what the blurred frame no longer explains is credited to the players.
+With the full pipeline the loss is about twice what pitch control added in Part 3. The two numbers measure
+different things (a new feature's gain versus a clean-trained model fed corrupted inputs), but position quality
+clearly matters as much as one more feature. Refitting the Bayesian model on a corrupted copy keeps the passer ranking
+close (Spearman 0.91) but widens the spread between players from σ 0.27 to 0.37: what the blurred frame no longer
+explains is credited to the players.
 
-**Limitations.** False positives are not in the noise model; GSR is a different sample of broadcasts from 360; frames
+**Limitations.** The test set is only 3 matches, so the clip-clustered intervals may be too narrow; false positives are not in the noise model; GSR is a different sample of broadcasts from 360; frames
 with no calibration are a loss of coverage that the 360 corruption does not reproduce; the near touchline is drawn
 at random in 23% of 360 frames; small models because of a 4 GB graphics card.
 

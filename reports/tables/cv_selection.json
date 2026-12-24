@@ -3,48 +3,48 @@
  "thr_coco": 0.35,
  "kp_conf_min": 0.6,
  "smooth": false,
- "median_track_raw": 1.4303774113250936,
- "median_track_smooth": 1.824301407700833,
+ "median_track_raw": 1.4339717496176936,
+ "median_track_smooth": 1.8280366958766978,
  "kp_table": [
   {
    "conf_min": 0.3,
-   "median_error": 1.6718348396812346,
+   "median_error": 1.6766999246350411,
    "calib_fail": 0.20413793103448274,
    "miss": 0.36151777711383326
   },
   {
    "conf_min": 0.4,
-   "median_error": 1.6326437357467507,
+   "median_error": 1.6379479211252566,
    "calib_fail": 0.21149425287356327,
    "miss": 0.36815372761152954
   },
   {
    "conf_min": 0.5,
-   "median_error": 1.6182857969280202,
+   "median_error": 1.62378618335468,
    "calib_fail": 0.22413793103448276,
    "miss": 0.37906687843001585
   },
   {
    "conf_min": 0.6,
-   "median_error": 1.6161245854326842,
+   "median_error": 1.6216012758271892,
    "calib_fail": 0.23540229885057473,
    "miss": 0.3876999040774928
   },
   {
    "conf_min": 0.7,
-   "median_error": 1.6530035236963152,
+   "median_error": 1.6576886169537954,
    "calib_fail": 0.24712643678160917,
    "miss": 0.39660025474501914
   },
   {
    "conf_min": 0.8,
-   "median_error": 1.6947858799662092,
+   "median_error": 1.7003844994845652,
    "calib_fail": 0.26689655172413795,
    "miss": 0.41281273096095483
   },
   {
    "conf_min": 0.9,
-   "median_error": 1.8596181823837308,
+   "median_error": 1.8639226913583338,
    "calib_fail": 0.3041379310344827,
    "miss": 0.4444828833362162
   }

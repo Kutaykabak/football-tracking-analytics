@@ -120,38 +120,43 @@ ve hatası Bölüm 1'deki pas modeline ne kadar yansıyor?
 
 **Veri.** [SoccerNet-GSR](https://huggingface.co/datasets/SoccerNet/SN-GSR-2025) (Game State Reconstruction): her
 oyuncunun sahadaki gerçek konumu, takımı, rolü ve saha çizgisi etiketleriyle 30 saniyelik yayın klipleri. Eğitim 57,
-doğrulama 58, test 49 klip; eğitim ve doğrulamadan her 10. kareyi, testten her 5. kareyi kullandım (15.975 kare).
+doğrulama 58, test 49 klip, toplam 9 maç (her bölümde 3); eğitim ve doğrulamadan her 10. kareyi, testten her 5. kareyi kullandım (15.975 kare).
 Kareler yayın görüntüsü: depoda, not defterlerinde ve grafiklerde hiçbiri yok.
 
 **Hat.** GSR ile ince ayarlanmış YOLO11n ile oyuncu tespiti (oyuncu, kaleci, hakem); YOLO11n-pose modelinin bulduğu
 24 saha noktasından RANSAC'lı DLT ile görüntü → saha homografisi; ayak noktası sahaya; takım gövde renginden (klip
 başına k-ortalamalar). Eşikler doğrulamada seçildi, test bir kez ölçüldü; %95 aralıklar klip kümeli bootstrap'ten.
 
-| Senaryo (test, 49 klip) | Medyan hata | 90. yüzdelik | Kaçırılan oyuncu | Yanlış takım |
+| Senaryo (test, 49 klip, 3 maç) | Medyan hata | 90. yüzdelik | Kaçırılan oyuncu | Yanlış takım |
 |---|---|---|---|---|
-| A: kusursuz kalibrasyon + bizim tespitler | **0,20 m** (0,19–0,21) | 0,57 m | %6,9 | %1,6 |
-| B: tam hat | 1,77 m (1,43–2,28) | 9,0 m | %39 | %1,7 |
-| C: gerçek kutular + bizim kalibrasyon | 1,71 m | 9,2 m | %35 | |
+| A: kusursuz kalibrasyon + bizim tespitler | **0,20 m** (0,19–0,21) | 0,58 m | %6,9 | %1,6 |
+| B: tam hat | 1,78 m (1,43–2,29) | 9,0 m | %39 | %1,7 |
+| C: gerçek kutular + bizim kalibrasyon | 1,71 m | 9,3 m | %35 | |
 
 Hatanın neredeyse tamamı kalibrasyondan geliyor: karelerin %33'ünde hiç kurulamıyor, kurulduğunda da kameraya yakın
-oyuncuları 1,6 m uzağa, uzaktakileri 1,0 m yakına itiyor. Tespitin kendisi sorun değil.
+oyuncuları 1,5 m uzağa, uzaktakileri 1,0 m yakına itiyor. Tespitin kendisi sorun değil.
 
-**Yayılım.** Bu hatalardan kurulan bir gürültü modeli (karedeki herkese ortak kayma, bireysel hata, derinlik sapması,
-kaçırma, takım değişimi) her senaryoda bütün pasların 360 çerçevelerini 8 kez bozdu; temiz veriyle eğitilmiş Bölüm 1
+**Yayılım.** Bu hatalardan kurulan bir gürültü modeli her senaryoda bütün pasların 360 çerçevelerini 8 kez bozdu:
+her 360 çerçevesi ölçülen kalibreli bir karenin ortak kaymasını ve (derinlik dilimine göre) bireysel sapmalarını
+ödünç alıyor, üstüne kaçırma ve takım değişimi. Hata normal dağılım için fazla ağır kuyruklu olduğundan ölçülen
+kareler yeniden örnekleniyor; model ölçülen hatanın yüzdeliklerini yeniden üretiyor. Temiz veriyle eğitilmiş Bölüm 1
 modelleri test maçlarında bu bozuk çerçevelerle tahmin yaptı.
 
 | Bölüm 1'e etkisi (8 kopyanın ortalaması) | A | B |
 |---|---|---|
-| Test log-kaybı, gradyan artırma (temiz 0,194) | +0,016 | +0,094 |
-| Test AUC, gradyan artırma | −0,010 | −0,067 |
-| Tahmin edilen olasılıkta ortalama değişim | 2,3 puan | 8,0 puan |
-| Pasör sıralaması, Spearman (195 oyuncu) | 0,96 | 0,83 |
-| İlk 20'de kalan | %79 | %54 |
+| Test log-kaybı, gradyan artırma (temiz 0,194) | +0,016 | +0,057 |
+| Test AUC, gradyan artırma | −0,010 | −0,039 |
+| Tahmin edilen olasılıkta ortalama değişim | 2,2 puan | 5,4 puan |
+| Pasör sıralaması, Spearman (195 oyuncu) | 0,97 | 0,89 |
+| İlk 20'de kalan | %78 | %68 |
 
-Tam hatta kayıp, Bölüm 3'te alan kontrolünün kazandırdığının yaklaşık dört katı: konumların kalitesi modele eklenen bir
-özellikten daha önemli. Bayesçi modeli bozuk bir kopyayla baştan kurunca pasör sıralaması yakın kalıyor (Spearman 0,88), ama oyuncular arası yayılım σ 0,27'den 0,40'a çıkıyor: bulanık çerçevenin açıklayamadığı fark oyunculara yükleniyor.
+Tam hatta kayıp, Bölüm 3'te alan kontrolünün kazandırdığının yaklaşık iki katı. İki sayı aynı şeyi ölçmüyor
+(biri yeni bir özelliğin kazancı, öteki temiz eğitilmiş modele bozuk girdi vermenin bedeli), ama konum kalitesinin
+bir özellik eklemek kadar önemli olduğu açık. Bayesçi modeli bozuk bir kopyayla baştan kurunca pasör sıralaması
+yakın kalıyor (Spearman 0,91), ama oyuncular arası yayılım σ 0,27'den 0,37'ye çıkıyor: bulanık çerçevenin
+açıklayamadığı fark oyunculara yükleniyor.
 
-**Sınırlar.** Yanlış pozitifler gürültü modelinde yok; GSR, 360'tan farklı bir yayın örneği; kalibrasyonu olmayan
+**Sınırlar.** Test kümesi yalnız 3 maç, bu yüzden klip kümeli aralıklar fazla dar olabilir; yanlış pozitifler gürültü modelinde yok; GSR, 360'tan farklı bir yayın örneği; kalibrasyonu olmayan
 kareler 360 bozmasının yeniden üretmediği bir kapsam kaybı; 360 çerçevelerinin %23'ünde yakın kenar rastgele
 seçiliyor; 4 GB'lık ekran kartı yüzünden küçük modeller.
 
