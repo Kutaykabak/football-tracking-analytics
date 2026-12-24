@@ -721,13 +721,20 @@ def step_cv_bayes_noisy() -> None:
     print(out, flush=True)
 
 
+def step_site() -> None:
+    """Web sitesi verisi: site/data.js."""
+    from src.futbol.site_data import build
+
+    build()
+
+
 STEPS = {"download": step_download, "passes": step_passes, "xt": step_xt, "baselines": step_baselines,
          "bayes": step_bayes, "bayes_full": step_bayes_full, "value": step_value, "losses": step_losses, "hazard": step_hazard, "hazard_full": step_hazard_full,
          "hazard_sens": lambda: step_hazard_full(sensitivity=True), "metrica_download": step_metrica_download,
          "pc_metrica": step_pc_metrica, "pc_press": step_pc_press, "gsr_download": step_gsr_download,
          "cv_export": step_cv_export, "cv_train_det": step_cv_train_det, "cv_train_kp": step_cv_train_kp,
          "cv_infer": step_cv_infer, "cv_eval": step_cv_eval,
-         "cv_noise": step_cv_noise, "cv_propagate": step_cv_propagate, "cv_bayes_noisy": step_cv_bayes_noisy}
+         "cv_noise": step_cv_noise, "cv_propagate": step_cv_propagate, "cv_bayes_noisy": step_cv_bayes_noisy, "site": step_site}
 
 
 def main(argv: list[str]) -> None:

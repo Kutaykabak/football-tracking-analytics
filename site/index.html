@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passing, pressing and space: football from open tracking data</title>
+<meta name="description" content="A statistics project on StatsBomb 360 data: pass risk and value, counter-pressing, pitch control, and how much broadcast-video positions can be trusted.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div class="wrap">
+  <nav class="top" aria-label="Language">
+    <span>Kutay Kabak</span>
+    <a href="tr/" hreflang="tr" lang="tr">Türkçe</a>
+  </nav>
+
+  <header>
+    <h1>Passing, pressing and space</h1>
+    <p class="lede">A statistics project on open football tracking data: how risky a pass is, how fast teams win the
+      ball back, who controls which part of the pitch, and how far you can trust player positions taken from
+      broadcast video.</p>
+  </header>
+
+  <figure class="stage" aria-labelledby="pitch-caption">
+    <div class="pitch-box" id="pitch" style="aspect-ratio: 105 / 68">
+      <canvas aria-hidden="true"></canvas>
+      <svg role="img" aria-label="Pitch control map of Türkiye's pass against Georgia"></svg>
+    </div>
+    <div class="controls">
+      <div class="seg" id="mode" role="group" aria-label="Player positions from">
+        <button type="button" data-mode="clean" aria-pressed="true">360 frame</button>
+        <button type="button" data-mode="A" aria-pressed="false">A calibrated camera</button>
+        <button type="button" data-mode="B" aria-pressed="false">My full pipeline</button>
+      </div>
+      <button type="button" class="btn" id="again" disabled>Draw another copy</button>
+    </div>
+    <p class="readout" id="readout" aria-live="polite"></p>
+    <div class="legend">
+      <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="var(--att)"/></svg>Türkiye, in possession</span>
+      <span><svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" fill="var(--def)"/></svg>Georgia</span>
+      <span><span class="ramp" aria-hidden="true"></span>who reaches a ball played there first</span>
+      <span>dashed line: what the broadcast camera shows</span>
+    </div>
+    <figcaption class="prose" id="pitch-caption">
+      <p>Euro 2024, Türkiye against Georgia, 47th minute: Samet Akaydın plays the ball forward (circled). The dots are
+        StatsBomb's 360 frame, the players visible in the broadcast at that moment. The colour is pitch control
+        (part 3): for every spot, which team would most likely win a ball played there. The other two buttons move
+        the players by the errors I measured on real broadcast clips (part 4) and recompute the map in your browser.</p>
+    </figcaption>
+  </figure>
+
+  <section class="part" id="part-1" aria-labelledby="h-1">
+    <div class="part-num" aria-hidden="true">1</div>
+    <div class="prose">
+      <h2 id="h-1">Pass risk and value</h2>
+      <p>141,559 open-play passes with a 360 frame from Euro 2020, the 2022 World Cup and Euro 2024 (166 matches). For
+        each pass I modelled the chance it is completed from the pass itself (length, direction, height, pressure) and
+        from the frame: the nearest opponent to the passing line, opponents in the lane, visible players, and pitch
+        control at the end point.</p>
+      <div class="table-wrap">
+        <table>
+          <caption class="visually-hidden">Test results on 33 held-out matches</caption>
+          <thead><tr><th>Model (33 held-out matches)</th><th>Log loss</th><th>AUC</th></tr></thead>
+          <tbody>
+            <tr><td>Constant rate</td><td>0.426</td><td>0.500</td></tr>
+            <tr><td>Logistic regression</td><td>0.242</td><td>0.924</td></tr>
+            <tr><td>Bayesian, player and team effects</td><td>0.242</td><td>0.923</td></tr>
+            <tr><td>Gradient boosting</td><td class="best">0.194</td><td class="best">0.950</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Gradient boosting predicts best. Player and team effects add nothing to prediction, but they answer a
+        different question: who completes more passes than the situation suggests? Players differ about twice as much
+        as teams.</p>
+    </div>
+    <div class="full">
+      <div class="chart" id="chart-passers"></div>
+      <p class="chart-note prose">Top 15 of 195 players with at least 200 passes, and Türkiye's three. The intervals
+        are wide and overlap: the order at the top is not settled.</p>
+    </div>
+    <div class="prose after">
+      <p>Türkiye at Euro 2024 completed 85.1% of 1,894 passes against an expected 85.5%: exactly what their
+        situations predicted.</p>
+    </div>
+  </section>
+
+  <section class="part" id="part-2" aria-labelledby="h-2">
+    <div class="part-num" aria-hidden="true">2</div>
+    <div class="prose">
+      <h2 id="h-2">Pressing after a loss</h2>
+      <p>22,807 times a team lost the ball in open play. 24% of those balls came back within 5 seconds. I treated the
+        time to win it back as a survival problem: a Bayesian discrete-time hazard model, second by second, with the
+        loss location, players near the ball and the losing team's pitch control around it. Two team effects come out:
+        how well the team that lost the ball presses, and how well the team that won it keeps it.</p>
+      <p>Pitch control around the ball is the strongest predictor. Ecuador, Spain, Argentina and Mexico press best,
+        Spain also keeps the ball better than anyone; Türkiye are 36th of 48 for pressing, indistinguishable from
+        average.</p>
+    </div>
+    <div class="full">
+      <div class="seg" id="press-mode" role="group" aria-label="Team effect" style="margin-top: 28px">
+        <button type="button" data-kind="press" aria-pressed="true">Pressing</button>
+        <button type="button" data-kind="escape" aria-pressed="false">Keeping the ball</button>
+      </div>
+      <div class="chart" id="chart-press"></div>
+    </div>
+  </section>
+
+  <section class="part" id="part-3" aria-labelledby="h-3">
+    <div class="part-num" aria-hidden="true">3</div>
+    <div class="prose">
+      <h2 id="h-3">Pitch control</h2>
+      <p>The map at the top is my implementation of Spearman's (2018) pitch control. It normally uses player
+        velocities, which 360 data does not have, and 360 only shows what the camera sees. To price both gaps I used
+        Metrica Sports' sample tracking data, where every player is tracked: 3,290 passes, completion predicted from
+        pitch control at the end point.</p>
+    </div>
+    <div class="full">
+      <div class="chart" id="chart-pc"></div>
+    </div>
+    <div class="prose after">
+      <p>Losing velocities costs 0.041 in log loss, and the camera's window costs about the same again. Even so, the
+        velocity-free version keeps about two thirds of the value: in part 1 it lowers the test log loss by about
+        0.02, and in part 2 it is the strongest predictor of how fast the ball comes back.</p>
+    </div>
+  </section>
+
+  <section class="part" id="part-4" aria-labelledby="h-4">
+    <div class="part-num" aria-hidden="true">4</div>
+    <div class="prose">
+      <h2 id="h-4">How far can broadcast positions be trusted?</h2>
+      <p>360 positions are themselves extracted from broadcast video. I built a small pipeline of my own (YOLO player
+        detection, pitch keypoints, camera calibration, team colours) and measured it on SoccerNet-GSR clips, where
+        every player's true position is known: 49 test clips from 3 matches. No broadcast frame appears anywhere
+        here; only numbers and my own drawings.</p>
+    </div>
+    <div class="full">
+      <div class="chart" id="chart-budget"></div>
+    </div>
+    <div class="prose after">
+      <p>With a perfect camera calibration my detections are 0.20 m off. The full pipeline is 1.78 m off, and almost
+        all of that comes from calibration, which fails outright in a third of frames. The error is very
+        heavy-tailed: most frames are fine, a few with a bad calibration throw everyone 10 m or more.</p>
+      <p>I fed that measured error into the 360 frames, 8 times per scenario, and asked the part 1 model to predict
+        again.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Effect on part 1</th><th>Calibrated camera</th><th>Full pipeline</th></tr></thead>
+          <tbody>
+            <tr><td>Test log loss (clean 0.194)</td><td>+0.016</td><td>+0.057</td></tr>
+            <tr><td>Test AUC</td><td>−0.010</td><td>−0.039</td></tr>
+            <tr><td>Mean change in a pass's probability</td><td>2.2 points</td><td>5.4 points</td></tr>
+            <tr><td>Passer ranking, Spearman</td><td>0.97</td><td>0.89</td></tr>
+            <tr><td>Top 20 that stay in the top 20</td><td>78%</td><td>68%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>With the full pipeline the model loses about twice what pitch control added. Refitting the Bayesian model
+        on corrupted frames keeps the passer ranking close (Spearman 0.91) but inflates the differences between
+        players: what the blurred frame no longer explains is credited to them.</p>
+      <p>Limits: the test set is only 3 matches, false detections are not simulated, and GSR is a different set of
+        broadcasts from the ones behind 360 data.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>Code, notebooks and full results: <a href="https://github.com/Kutaykabak/football-tracking-analytics">github.com/Kutaykabak/football-tracking-analytics</a> (AGPL-3.0).</p>
+    <p>Data: <a href="https://github.com/statsbomb/open-data">StatsBomb Open Data</a> (events and 360 frames),
+      <a href="https://github.com/metrica-sports/sample-data">Metrica Sports sample data</a>,
+      <a href="https://huggingface.co/datasets/SoccerNet/SN-GSR-2025">SoccerNet-GSR</a>. Detection models:
+      <a href="https://github.com/ultralytics/ultralytics">Ultralytics YOLO</a>.</p>
+  </footer>
+</div>
+<script src="data.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pas, pres ve alan: açık izleme verisiyle futbol</title>
+<meta name="description" content="StatsBomb 360 verisiyle bir istatistik projesi: pas riski ve değeri, top kaybı sonrası pres, alan kontrolü ve yayın görüntüsünden çıkarılan konumlara ne kadar güvenilebileceği.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css?v=1">
+</head>
+<body>
+<div class="wrap">
+  <nav class="top" aria-label="Dil">
+    <span>Kutay Kabak</span>
+    <a href="../" hreflang="en" lang="en">English</a>
+  </nav>
+
+  <header>
+    <h1>Pas, pres ve alan</h1>
+    <p class="lede">Açık futbol izleme verisiyle bir istatistik projesi: bir pas ne kadar riskli, takımlar topu ne kadar
+      çabuk geri kazanıyor, sahanın hangi kısmını kim kontrol ediyor ve yayın görüntüsünden çıkarılan oyuncu
+      konumlarına ne kadar güvenilebilir.</p>
+  </header>
+
+  <figure class="stage" aria-labelledby="pitch-caption">
+    <div class="pitch-box" id="pitch" style="aspect-ratio: 105 / 68">
+      <canvas aria-hidden="true"></canvas>
+      <svg role="img" aria-label="Türkiye'nin Gürcistan maçındaki bir pası için alan kontrolü haritası"></svg>
+    </div>
+    <div class="controls">
+      <div class="seg" id="mode" role="group" aria-label="Oyuncu konumlarının kaynağı">
+        <button type="button" data-mode="clean" aria-pressed="true">360 çerçevesi</button>
+        <button type="button" data-mode="A" aria-pressed="false">Kalibre kamera</button>
+        <button type="button" data-mode="B" aria-pressed="false">Benim hattım</button>
+      </div>
+      <button type="button" class="btn" id="again" disabled>Yeni bir kopya çek</button>
+    </div>
+    <p class="readout" id="readout" aria-live="polite"></p>
+    <div class="legend">
+      <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="var(--att)"/></svg>Türkiye, top onda</span>
+      <span><svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" fill="var(--def)"/></svg>Gürcistan</span>
+      <span><span class="ramp" aria-hidden="true"></span>oraya atılan topa önce kim ulaşır</span>
+      <span>kesikli çizgi: yayın kamerasının gösterdiği alan</span>
+    </div>
+    <figcaption class="prose" id="pitch-caption">
+      <p>Euro 2024, Türkiye–Gürcistan, 47. dakika: Samet Akaydın topu ileri oynuyor (halka içinde). Noktalar
+        StatsBomb'un 360 çerçevesi, yani o anda yayında görünen oyuncular. Renk alan kontrolü (bölüm 3): sahanın her
+        noktası için oraya atılan topu büyük olasılıkla hangi takımın alacağı. Diğer iki düğme oyuncuları gerçek yayın
+        kliplerinde ölçtüğüm hatalarla kaydırıyor (bölüm 4) ve haritayı tarayıcınızda yeniden hesaplıyor.</p>
+    </figcaption>
+  </figure>
+
+  <section class="part" id="part-1" aria-labelledby="h-1">
+    <div class="part-num" aria-hidden="true">1</div>
+    <div class="prose">
+      <h2 id="h-1">Pas riski ve değeri</h2>
+      <p>Euro 2020, 2022 Dünya Kupası ve Euro 2024'ten 360 çerçevesi olan 141.559 açık oyun pası (166 maç). Her pasın
+        tamamlanma olasılığını pasın kendisinden (uzunluk, yön, yükseklik, baskı) ve çerçeveden modelledim: pas
+        çizgisine en yakın rakip, pas yolundaki rakipler, görünen oyuncular ve bitiş noktasındaki alan kontrolü.</p>
+      <div class="table-wrap">
+        <table>
+          <caption class="visually-hidden">Ayrılan 33 maçta test sonuçları</caption>
+          <thead><tr><th>Model (ayrılan 33 maç)</th><th>Log-kayıp</th><th>AUC</th></tr></thead>
+          <tbody>
+            <tr><td>Sabit oran</td><td>0,426</td><td>0,500</td></tr>
+            <tr><td>Lojistik regresyon</td><td>0,242</td><td>0,924</td></tr>
+            <tr><td>Bayesçi, oyuncu ve takım etkili</td><td>0,242</td><td>0,923</td></tr>
+            <tr><td>Gradyan artırma</td><td class="best">0,194</td><td class="best">0,950</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>En iyi tahmini gradyan artırma yapıyor. Oyuncu ve takım etkileri tahmine bir şey katmıyor ama başka bir soruyu
+        yanıtlıyor: kim, içinde bulunduğu durumun beklettiğinden daha çok pas tamamlıyor? Oyuncular arasındaki fark,
+        takımlar arasındakinin yaklaşık iki katı.</p>
+    </div>
+    <div class="full">
+      <div class="chart" id="chart-passers"></div>
+      <p class="chart-note prose">En az 200 pası olan 195 oyuncunun ilk 15'i ve Türkiye'nin üç oyuncusu. Aralıklar
+        geniş ve iç içe: zirvedeki sıra kesin değil.</p>
+    </div>
+    <div class="prose after">
+      <p>Türkiye Euro 2024'te 1.894 pasın %85,1'ini tamamladı, beklenen %85,5'ti: durumların öngördüğünün tam kendisi.</p>
+    </div>
+  </section>
+
+  <section class="part" id="part-2" aria-labelledby="h-2">
+    <div class="part-num" aria-hidden="true">2</div>
+    <div class="prose">
+      <h2 id="h-2">Top kaybından sonra pres</h2>
+      <p>Açık oyunda 22.807 kez bir takım topu kaybetti; bu topların %24'ü 5 saniye içinde geri geldi. Topu geri
+        kazanma süresini bir sağkalım problemi olarak ele aldım: saniye saniye Bayesçi ayrık zamanlı tehlike modeli;
+        kaybın yeri, topun çevresindeki oyuncular ve kaybeden takımın oradaki alan kontrolüyle. Modelden iki takım
+        etkisi çıkıyor: topu kaybeden takımın ne kadar iyi pres yaptığı ve topu kazanan takımın onu ne kadar iyi
+        tuttuğu.</p>
+      <p>Topun çevresindeki alan kontrolü en güçlü belirleyici. En iyi pres yapanlar Ekvador, İspanya, Arjantin ve
+        Meksika; İspanya topu da herkesten iyi tutuyor. Türkiye preste 48 takım içinde 36., ortalamadan ayırt
+        edilemiyor.</p>
+    </div>
+    <div class="full">
+      <div class="seg" id="press-mode" role="group" aria-label="Takım etkisi" style="margin-top: 28px">
+        <button type="button" data-kind="press" aria-pressed="true">Pres</button>
+        <button type="button" data-kind="escape" aria-pressed="false">Topu tutma</button>
+      </div>
+      <div class="chart" id="chart-press"></div>
+    </div>
+  </section>
+
+  <section class="part" id="part-3" aria-labelledby="h-3">
+    <div class="part-num" aria-hidden="true">3</div>
+    <div class="prose">
+      <h2 id="h-3">Alan kontrolü</h2>
+      <p>Yukarıdaki harita Spearman'ın (2018) alan kontrolü modelinin benim uygulamam. Model normalde oyuncu hızlarını
+        kullanıyor; 360 verisinde hız yok ve yalnız kameranın gördüğü alan var. İki eksiğin bedelini her oyuncunun
+        izlendiği Metrica Sports örnek verisiyle ölçtüm: 3.290 pas, başarı bitiş noktasındaki alan kontrolünden
+        tahmin edildi.</p>
+    </div>
+    <div class="full">
+      <div class="chart" id="chart-pc"></div>
+    </div>
+    <div class="prose after">
+      <p>Hızı bilmemek log-kaybı 0,041 artırıyor, kameranın penceresi aşağı yukarı bir o kadar daha. Yine de hızsız
+        sürüm değerin yaklaşık üçte ikisini koruyor: bölüm 1'de test log-kaybını yaklaşık 0,02 düşürüyor, bölüm 2'de
+        topun ne kadar çabuk geri geleceğinin en güçlü belirleyicisi.</p>
+    </div>
+  </section>
+
+  <section class="part" id="part-4" aria-labelledby="h-4">
+    <div class="part-num" aria-hidden="true">4</div>
+    <div class="prose">
+      <h2 id="h-4">Yayın görüntüsünden çıkan konumlara ne kadar güvenilir?</h2>
+      <p>360 konumları da yayın görüntüsünden çıkarılıyor. Kendi küçük hattımı kurdum (YOLO ile oyuncu tespiti, saha
+        anahtar noktaları, kamera kalibrasyonu, forma renkleri) ve her oyuncunun gerçek konumunun bilindiği
+        SoccerNet-GSR kliplerinde ölçtüm: 3 maçtan 49 test klibi. Burada hiçbir yayın karesi yok; yalnız sayılar ve
+        kendi çizimlerim.</p>
+    </div>
+    <div class="full">
+      <div class="chart" id="chart-budget"></div>
+    </div>
+    <div class="prose after">
+      <p>Kamera kalibrasyonu kusursuz olsa tespitlerim 0,20 m sapıyor. Tam hatta sapma 1,78 m ve neredeyse tamamı,
+        karelerin üçte birinde hiç kurulamayan kalibrasyondan geliyor. Hata çok ağır kuyruklu: karelerin çoğu iyi,
+        kalibrasyonu bozuk birkaç kare herkesi 10 m ve daha fazla kaydırıyor.</p>
+      <p>Ölçtüğüm bu hatayı her senaryoda 8 kez 360 çerçevelerine uyguladım ve bölüm 1'deki modele yeniden tahmin
+        yaptırdım.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Bölüm 1'e etkisi</th><th>Kalibre kamera</th><th>Tam hat</th></tr></thead>
+          <tbody>
+            <tr><td>Test log-kaybı (temizde 0,194)</td><td>+0,016</td><td>+0,057</td></tr>
+            <tr><td>Test AUC</td><td>−0,010</td><td>−0,039</td></tr>
+            <tr><td>Bir pasın olasılığındaki ortalama değişim</td><td>2,2 puan</td><td>5,4 puan</td></tr>
+            <tr><td>Pasör sıralaması, Spearman</td><td>0,97</td><td>0,89</td></tr>
+            <tr><td>İlk 20'de kalan</td><td>%78</td><td>%68</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Tam hatta model, alan kontrolünün kazandırdığının yaklaşık iki katını kaybediyor. Bayesçi modeli bozuk
+        çerçevelerle yeniden kurunca pasör sıralaması yakın kalıyor (Spearman 0,91) ama oyuncular arasındaki farklar
+        büyüyor: bulanık çerçevenin artık açıklayamadığı şey oyunculara yükleniyor.</p>
+      <p>Sınırlar: test kümesi yalnız 3 maç, yanlış tespitler simüle edilmiyor ve GSR, 360 verisinin arkasındaki
+        yayınlardan farklı bir yayın örneği.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>Kod, not defterleri ve bütün sonuçlar: <a href="https://github.com/Kutaykabak/football-tracking-analytics">github.com/Kutaykabak/football-tracking-analytics</a> (AGPL-3.0).</p>
+    <p>Veri: <a href="https://github.com/statsbomb/open-data">StatsBomb Open Data</a> (olaylar ve 360 çerçeveleri),
+      <a href="https://github.com/metrica-sports/sample-data">Metrica Sports örnek verisi</a>,
+      <a href="https://huggingface.co/datasets/SoccerNet/SN-GSR-2025">SoccerNet-GSR</a>. Tespit modelleri:
+      <a href="https://github.com/ultralytics/ultralytics">Ultralytics YOLO</a>.</p>
+  </footer>
+</div>
+<script src="../data.js?v=1"></script>
+<script src="../app.js?v=1"></script>
+</body>
+</html>

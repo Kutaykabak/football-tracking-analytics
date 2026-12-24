@@ -6,6 +6,8 @@ Futbolun nerede oynandığına dair bir istatistik projesi: **bir pas ne kadar r
 topu ne kadar çabuk geri kazanıyor**, **sahanın hangi kısmını kim kontrol ediyor** ve **yayın görüntüsünden
 çıkarılan oyuncu konumlarına ne kadar güvenilebilir**.
 
+**Canlı sayfa:** [kutaykabak.github.io/football-tracking-analytics](https://kutaykabak.github.io/football-tracking-analytics/tr/) (etkileşimli alan kontrolü ve dört bölüm; [İngilizce](https://kutaykabak.github.io/football-tracking-analytics/))
+
 | Bölüm | Soru | Durum |
 |---|---|---|
 | 1 | Pas riski ve değeri (StatsBomb 360) | tamam |
@@ -199,6 +201,7 @@ py -m src.futbol.run cv_eval       # valid'de seçimler, testte hata bütçesi
 py -m src.futbol.run cv_noise
 py -m src.futbol.run cv_propagate  # 2 senaryo x 8 bozuk kopya (~2 sa)
 py -m src.futbol.run cv_bayes_noisy  # bozuk kopyayla Bayes modeli (~35 dk)
+py -m src.futbol.run site          # web sayfası verisi site/data.js (site/index.html, site/tr/)
 py tools/make_notebooks.py         # notebooks/futbol_analizi.ipynb (TR), football_analysis.ipynb (EN)
 py -m pytest -q
 ```

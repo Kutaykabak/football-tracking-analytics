@@ -6,6 +6,8 @@ A statistics project on where football happens: **how risky and how valuable a p
 the ball back**, **who controls which part of the pitch**, and **how much you can trust player positions
 extracted from broadcast video**.
 
+**Live page:** [kutaykabak.github.io/football-tracking-analytics](https://kutaykabak.github.io/football-tracking-analytics/) (interactive pitch control and all four parts; [Turkish](https://kutaykabak.github.io/football-tracking-analytics/tr/))
+
 | Part | Question | Status |
 |---|---|---|
 | 1 | Pass risk and value (StatsBomb 360) | done |
@@ -202,6 +204,7 @@ py -m src.futbol.run cv_eval       # selections on valid, error budget on test
 py -m src.futbol.run cv_noise
 py -m src.futbol.run cv_propagate  # 2 scenarios x 8 corrupted copies (~2 h)
 py -m src.futbol.run cv_bayes_noisy  # Bayesian refit on a corrupted copy (~35 min)
+py -m src.futbol.run site          # site/data.js for the web page (site/index.html, site/tr/)
 py tools/make_notebooks.py         # notebooks/football_analysis.ipynb (EN), futbol_analizi.ipynb (TR)
 py -m pytest -q
 ```
